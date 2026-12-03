@@ -36,6 +36,7 @@ const ttsLabels: Record<TtsProvider, string> = {
   deepgram_aura: "Deepgram Aura",
   bakbak: "Bakbak",
   sarvam: "Sarvam (Bulbul)",
+  cartesia: "Cartesia (Sonic)",
 };
 
 const empty: VoiceProviderSettingsView = {
