@@ -84,7 +84,7 @@ export async function processWebhookEvent(
     result = await database.$transaction(async (tx): Promise<WebhookResult> => {
       const job = await tx.voiceEngineJob.findUnique({
         where: { engineJobId: event.engineJobId },
-        select: { id: true, status: true, campaignId: true, clientId: true },
+        select: { id: true, status: true, campaignId: true, testCampaignId: true, clientId: true },
       });
       if (!job) return { processed: false, reason: "unknown engine job id" };
 
@@ -136,7 +136,9 @@ export async function processWebhookEvent(
             return { processed: true, reason: "call already terminal" };
           const fields = {
             clientId: job.clientId,
-            campaignId: job.campaignId,
+            // A test/retry call's campaign is only attribution (persona/voice, display, stats), never
+            // the real dispatch slot — so it reads from testCampaignId, not the exclusive campaignId.
+            campaignId: job.campaignId ?? job.testCampaignId,
             leadId: lead?.id ?? null,
             jobId: job.id,
             direction: "outbound",

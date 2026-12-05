@@ -1,12 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   CalendarClock,
   ChevronLeft,
   ChevronRight,
   Download,
   ListOrdered,
-  Megaphone,
   PhoneCall,
   PieChart as PieChartIcon,
   Search,
@@ -19,9 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Picker } from "./CampaignControls";
 import { Status } from "./CampaignDetail";
 import { downloadCsv, queueStates, type Campaign } from "@/lib/campaigns";
-import { campaignFromRow, leadFromRow } from "@/lib/campaigns.adapter";
-import { listCampaigns, type CampaignCallStats } from "@/lib/campaigns.functions";
-import { listLeads } from "@/lib/leads.functions";
 import { outcomeBadgeClass, outcomeFillColor } from "@/lib/outcome-colors";
 import {
   filterVoiceLeads,
@@ -31,11 +26,9 @@ import {
 } from "@/lib/voice-leads";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
-const emptyStats: CampaignCallStats = { calls: 0, minutes: 0, interested: 0 };
 
 /** The per-campaign pipeline body: stats, next-in-line/queue, outcome pie and lead directory.
- * Shared by the Voice Leads tab and the campaign detail view so both show the same data from
- * the same loaded lead records. */
+ * Used inside a campaign's detail view so it always shows that campaign's own loaded lead records. */
 export function VoiceLeadsPanel({ campaign: c }: { campaign: Campaign }) {
   const [query, setQuery] = useState("");
   const [queue, setQueue] = useState("All");
@@ -375,173 +368,6 @@ export function VoiceLeadsPanel({ campaign: c }: { campaign: Campaign }) {
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-/** The pipeline of every campaign: who was called, how it ended and who is waiting. Read-only;
- * campaigns themselves are created/edited on the Campaigns tab of this same page. */
-export function VoiceLeads({ onManageCampaigns }: { onManageCampaigns: () => void }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [campaignQuery, setCampaignQuery] = useState("");
-
-  const list = useQuery({
-    queryKey: ["campaigns"],
-    queryFn: () => listCampaigns(),
-    refetchInterval: (q) =>
-      q.state.data?.campaigns.some((c) => c.status === "Active") ? 10_000 : false,
-  });
-  const rowsFor = list.data?.campaigns ?? [];
-  const activeId = rowsFor.some((c) => c.id === selected) ? selected : (rowsFor[0]?.id ?? null);
-  const leadsQuery = useQuery({
-    queryKey: ["leads", activeId],
-    queryFn: () => listLeads({ data: { campaignId: activeId! } }),
-    enabled: activeId !== null,
-    refetchInterval: rowsFor.some((c) => c.status === "Active") ? 10_000 : false,
-  });
-
-  const toCampaign = (rowId: string, withLeads = false): Campaign | undefined => {
-    const row = rowsFor.find((c) => c.id === rowId);
-    if (!row) return undefined;
-    return campaignFromRow(
-      row,
-      list.data?.leadCounts[row.id] ?? 0,
-      list.data?.callStats[row.id] ?? emptyStats,
-      withLeads ? (leadsQuery.data?.leads ?? []).map(leadFromRow) : [],
-    );
-  };
-  if (list.isLoading)
-    return (
-      <p className="py-16 text-center text-sm text-muted-foreground">Loading your voice leads…</p>
-    );
-  if (list.isError) {
-    return (
-      <div className="py-16 text-center">
-        <p role="alert" className="text-sm text-destructive">
-          Couldn't load your campaigns.
-        </p>
-        <Button variant="link" onClick={() => list.refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (!list.data?.client) {
-    return (
-      <p className="py-16 text-center text-sm text-muted-foreground">
-        Your account isn't linked to a workspace yet.
-      </p>
-    );
-  }
-
-  const campaigns = rowsFor.map((row) => toCampaign(row.id)!);
-  const c = activeId ? toCampaign(activeId, true) : undefined;
-
-  const header = (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <p className="mb-2 text-sm text-muted-foreground">Your conversation pipeline</p>
-        <h1 className="text-3xl font-semibold sm:text-4xl">
-          Voice Leads<span className="text-primary">.</span>
-        </h1>
-      </div>
-      <Button variant="outline" onClick={onManageCampaigns}>
-        <Megaphone />
-        Manage campaigns
-      </Button>
-    </header>
-  );
-
-  if (!c) {
-    return (
-      <div className="space-y-8">
-        {header}
-        <div className="py-16 text-center">
-          <Megaphone className="mx-auto mb-3 h-7 w-7 text-primary/50" />
-          <p className="text-sm font-medium">No campaigns yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-            Create a campaign and add leads on the Campaigns page. Their progress appears here.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const leadsLoading = leadsQuery.isPending;
-
-  return (
-    <div className="space-y-8">
-      {header}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Campaigns</h2>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              aria-label="Search voice campaigns"
-              className="bg-card pl-9"
-              placeholder="Find a campaign…"
-              value={campaignQuery}
-              onChange={(e) => setCampaignQuery(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="flex gap-3 overflow-x-auto pb-2">
-          {campaigns
-            .filter((item) => item.name.toLowerCase().includes(campaignQuery.toLowerCase()))
-            .map((item) => (
-              <Button
-                key={item.id}
-                variant="outline"
-                aria-pressed={activeId === item.id}
-                onClick={() => setSelected(item.id)}
-                className={`h-auto w-60 shrink-0 flex-col items-start gap-3 whitespace-normal p-4 text-left ${activeId === item.id ? "border-primary bg-primary/5" : "bg-card"}`}
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="text-base font-semibold">{item.name}</span>
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${item.status === "Active" ? "bg-tint-3" : item.status === "Completed" ? "bg-muted-foreground" : "bg-tint-5"}`}
-                  />
-                </div>
-                <span className="text-xs font-normal text-muted-foreground">{item.purpose}</span>
-                <span className="flex w-full justify-between gap-2 text-xs font-normal">
-                  <span>{fmt(item.leads)} leads</span>
-                  <span>{fmt(item.calls)} calls</span>
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {item.status} · {item.created}
-                </span>
-              </Button>
-            ))}
-        </div>
-      </section>
-
-      <section className="space-y-5 border-t border-border pt-6">
-        <div>
-          <div className="mb-2 flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl font-semibold">{c.name}</h2>
-            <Status value={c.status} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {c.purpose} · Created {c.created}
-          </p>
-        </div>
-      </section>
-
-      {leadsQuery.isError ? (
-        <div className="py-8 text-center">
-          <p role="alert" className="text-sm text-destructive">
-            Couldn't load this campaign's leads.
-          </p>
-          <Button variant="link" onClick={() => leadsQuery.refetch()}>
-            Try again
-          </Button>
-        </div>
-      ) : leadsLoading ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">Loading leads…</p>
-      ) : (
-        <VoiceLeadsPanel key={c.id} campaign={c} />
-      )}
     </div>
   );
 }
