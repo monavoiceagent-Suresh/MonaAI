@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Picker } from "./CampaignControls";
 import { TestOutboundCallCard } from "./TestOutboundCallCard";
+import { VoiceLeadsPanel } from "./VoiceLeads";
 import { downloadCsv, parseLeadCsv, queueStates, type Campaign } from "@/lib/campaigns";
 import { outcomeBadgeClass } from "@/lib/outcome-colors";
 
@@ -355,6 +356,10 @@ export function CampaignDetail({
               {reference ? "1,954 calls remaining · " : ""}No recent calling activity to estimate
               completion.
             </p>
+          </section>
+          <section className="border-t border-border pt-6">
+            <SectionTitle>Voice Leads</SectionTitle>
+            <VoiceLeadsPanel campaign={c} />
           </section>
           <section className="flex flex-wrap items-center gap-4 border-t border-border pt-6">
             <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">

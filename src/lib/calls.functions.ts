@@ -14,6 +14,10 @@ import {
   type CallStats,
 } from "@/lib/call-records";
 import { getEngineCall, getEngineRecording } from "@/lib/voice-engine/client";
+import {
+  placeTestOutboundCall,
+  type TestOutboundCallResult,
+} from "@/lib/outbound-test-call.functions";
 
 const EXPORT_LIMIT = 5_000;
 
@@ -284,3 +288,36 @@ export const getCallRecording = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ callId: z.string().uuid() }))
   .handler(({ context, data }) => getCallRecordingFor(db, context.userId, data.callId));
+
+/**
+ * Re-dials an outbound call's number through the same path as a campaign test call, using
+ * that call's own campaign (for persona/voice) — a manual retry from the journal, not an
+ * automatic campaign retry, so it never touches the lead's queue state or attempt count.
+ */
+export async function retryCallFor(
+  database: PrismaClient,
+  userId: string,
+  callId: string,
+): Promise<TestOutboundCallResult> {
+  const client = await currentWorkspaceClient(database, userId);
+  if (!client) return { ok: false, reason: "Your account isn't linked to a workspace yet." };
+  const call = await database.call.findFirst({
+    where: { id: callId, clientId: client.id },
+    include: { lead: { select: { name: true } } },
+  });
+  if (!call) return { ok: false, reason: "Call not found." };
+  if (call.direction !== "outbound" || !call.dialledNumber) {
+    return { ok: false, reason: "Only outbound calls can be retried." };
+  }
+  if (!call.campaignId) return { ok: false, reason: "This call has no campaign to retry with." };
+  return placeTestOutboundCall(database, userId, {
+    campaignId: call.campaignId,
+    to: call.dialledNumber,
+    contactName: call.lead?.name,
+  });
+}
+
+export const retryCall = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator(z.object({ callId: z.string().uuid() }))
+  .handler(({ context, data }) => retryCallFor(db, context.userId, data.callId));

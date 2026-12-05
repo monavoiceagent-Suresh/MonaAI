@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   ArrowUpRight,
   Clock3,
@@ -34,7 +35,13 @@ import {
   type DateRange,
   type DurationBucket,
 } from "@/lib/call-records";
-import { exportCalls, getCallRecording, getCallTranscript, listCalls } from "@/lib/calls.functions";
+import {
+  exportCalls,
+  getCallRecording,
+  getCallTranscript,
+  listCalls,
+  retryCall,
+} from "@/lib/calls.functions";
 import { AudioAction } from "./AudioAction";
 
 type Direction = "inbound" | "outbound";
@@ -187,6 +194,19 @@ function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: 
 
 export function CallJournal({ direction }: { direction: Direction }) {
   const inbound = direction === "inbound";
+  const queryClient = useQueryClient();
+  const retry = useMutation({
+    mutationFn: (callId: string) => retryCall({ data: { callId } }),
+    onSuccess: (result) => {
+      if (result.ok) {
+        toast.success("Retry queued. The call will go out shortly.");
+        void queryClient.invalidateQueries({ queryKey: ["calls"] });
+      } else {
+        toast.error(result.reason);
+      }
+    },
+    onError: () => toast.error("Couldn't queue the retry. Try again in a moment."),
+  });
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -439,6 +459,7 @@ export function CallJournal({ direction }: { direction: Direction }) {
                       "Date / time",
                       "Duration",
                       "Actions",
+                      ...(inbound ? [] : ["Retry"]),
                     ].map((h) => (
                       <th key={h} className="px-4 py-3 font-medium">
                         {h}
@@ -517,6 +538,23 @@ export function CallJournal({ direction }: { direction: Direction }) {
                           </Button>
                         </div>
                       </td>
+                      {!inbound && (
+                        <td className="px-3 py-4">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={retry.isPending && retry.variables === r.id}
+                            onClick={() => retry.mutate(r.id)}
+                          >
+                            <RefreshCw
+                              className={
+                                retry.isPending && retry.variables === r.id ? "animate-spin" : ""
+                              }
+                            />
+                            Retry
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
