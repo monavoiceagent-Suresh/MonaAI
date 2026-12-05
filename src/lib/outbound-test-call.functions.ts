@@ -85,6 +85,9 @@ export async function placeTestOutboundCall(
           idempotencyKey,
           status: "pending",
           personaVersion: prompt.currentVersion,
+          // Not campaignId: that column backs "at most one open job per campaign" for real dispatch,
+          // and a test/retry call must never compete for that slot against an active campaign.
+          testCampaignId: campaign?.id ?? null,
         },
       });
     } catch (error) {
