@@ -4,13 +4,14 @@ import { getCookie } from "@tanstack/react-start/server";
 import { db } from "@/lib/db.server";
 import { isSuperAdminUser, resolveSession, SESSION_COOKIE } from "@/lib/sessions";
 
-export class UnauthorizedError extends Error {}
-
+// A plain Error, not a subclass: TanStack Start serializes thrown server errors back to the
+// browser via seroval, which can't reconstruct a custom Error subclass — that crash shows up to
+// the caller as a generic network failure instead of this message.
 /** Requires a valid session cookie. Context gets the caller's user id for tenant lookups. */
 export const requireAuth = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const token = getCookie(SESSION_COOKIE);
   const user = token ? await resolveSession(db, token) : null;
-  if (!user) throw new UnauthorizedError("Sign in required.");
+  if (!user) throw new Error("Sign in required.");
   return next({ context: { userId: user.id, email: user.email, fullName: user.fullName } });
 });
 
@@ -23,9 +24,9 @@ export const requireAuth = createMiddleware({ type: "function" }).server(async (
 export const requireSuperAdmin = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const token = getCookie(SESSION_COOKIE);
   const user = token ? await resolveSession(db, token) : null;
-  if (!user) throw new UnauthorizedError("Sign in required.");
+  if (!user) throw new Error("Sign in required.");
   if (!(await isSuperAdminUser(db, user.id))) {
-    throw new UnauthorizedError("Super Admin access required.");
+    throw new Error("Super Admin access required.");
   }
   return next({ context: { userId: user.id, email: user.email, fullName: user.fullName } });
 });
