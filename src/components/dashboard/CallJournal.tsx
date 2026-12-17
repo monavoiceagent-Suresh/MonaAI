@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
   Clock3,
@@ -24,7 +23,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Picker } from "./CampaignControls";
-import { NoteDialog, RecordPagination, dateOptions } from "./CallRecordControls";
+import {
+  DateTimeRange,
+  NoteDialog,
+  RecordPagination,
+  dateOptions,
+  localToIso,
+} from "./CallRecordControls";
 import { downloadCsv } from "@/lib/campaigns";
 import { outcomeBadgeClass } from "@/lib/outcome-colors";
 import {
@@ -35,13 +40,7 @@ import {
   type DateRange,
   type DurationBucket,
 } from "@/lib/call-records";
-import {
-  exportCalls,
-  getCallRecording,
-  getCallTranscript,
-  listCalls,
-  retryCall,
-} from "@/lib/calls.functions";
+import { exportCalls, getCallRecording, getCallTranscript, listCalls } from "@/lib/calls.functions";
 import { AudioAction } from "./AudioAction";
 
 type Direction = "inbound" | "outbound";
@@ -53,8 +52,13 @@ interface Filters {
   range: DateRange;
   campaignId: string;
   dialled: string;
+  /** datetime-local values (browser time); empty means unbounded. */
+  from: string;
+  to: string;
 }
 const initialFilters: Filters = {
+  from: "",
+  to: "",
   query: "",
   outcome: "All",
   duration: "All",
@@ -194,19 +198,6 @@ function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: 
 
 export function CallJournal({ direction }: { direction: Direction }) {
   const inbound = direction === "inbound";
-  const queryClient = useQueryClient();
-  const retry = useMutation({
-    mutationFn: (callId: string) => retryCall({ data: { callId } }),
-    onSuccess: (result) => {
-      if (result.ok) {
-        toast.success("Retry queued. The call will go out shortly.");
-        void queryClient.invalidateQueries({ queryKey: ["calls"] });
-      } else {
-        toast.error(result.reason);
-      }
-    },
-    onError: () => toast.error("Couldn't queue the retry. Try again in a moment."),
-  });
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -236,9 +227,18 @@ export function CallJournal({ direction }: { direction: Direction }) {
   };
   const filtered = JSON.stringify(filters) !== JSON.stringify(initialFilters);
 
+  // The custom window is sent as ISO timestamps; an inverted window is ignored until fixed.
+  const { from: fromLocal, to: toLocal, ...baseFilters } = filters;
+  const windowOk = !(fromLocal && toLocal && fromLocal > toLocal);
+  const serverFilters = {
+    ...baseFilters,
+    from: windowOk ? localToIso(fromLocal) : undefined,
+    to: windowOk ? localToIso(toLocal) : undefined,
+  };
+
   const calls = useQuery({
-    queryKey: ["calls", direction, filters, page],
-    queryFn: () => listCalls({ data: { direction, ...filters, page } }),
+    queryKey: ["calls", direction, serverFilters, page],
+    queryFn: () => listCalls({ data: { direction, ...serverFilters, page } }),
     placeholderData: keepPreviousData,
     refetchInterval: 30_000,
   });
@@ -251,7 +251,7 @@ export function CallJournal({ direction }: { direction: Direction }) {
     setExporting(true);
     setExportError("");
     try {
-      const rows = await exportCalls({ data: { direction, ...filters } });
+      const rows = await exportCalls({ data: { direction, ...serverFilters } });
       downloadCsv(`mona-${direction}-calls.csv`, [
         [
           "Direction",
@@ -397,6 +397,14 @@ export function CallJournal({ direction }: { direction: Direction }) {
                 Refresh
               </Button>
             </div>
+            <DateTimeRange
+              from={filters.from}
+              to={filters.to}
+              onChange={({ from, to }) => {
+                setFilters((f) => ({ ...f, from, to }));
+                setPage(0);
+              }}
+            />
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div className="relative">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -459,7 +467,6 @@ export function CallJournal({ direction }: { direction: Direction }) {
                       "Date / time",
                       "Duration",
                       "Actions",
-                      ...(inbound ? [] : ["Retry"]),
                     ].map((h) => (
                       <th key={h} className="px-4 py-3 font-medium">
                         {h}
@@ -538,23 +545,6 @@ export function CallJournal({ direction }: { direction: Direction }) {
                           </Button>
                         </div>
                       </td>
-                      {!inbound && (
-                        <td className="px-3 py-4">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={retry.isPending && retry.variables === r.id}
-                            onClick={() => retry.mutate(r.id)}
-                          >
-                            <RefreshCw
-                              className={
-                                retry.isPending && retry.variables === r.id ? "animate-spin" : ""
-                              }
-                            />
-                            Retry
-                          </Button>
-                        </td>
-                      )}
                     </tr>
                   ))}
                 </tbody>

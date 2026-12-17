@@ -67,6 +67,8 @@ export interface Campaign {
   purpose: string;
   status: CampaignStatus;
   created: string;
+  /** Full creation timestamp (ISO), when known; used by the date & time filter. */
+  createdAt?: string;
   leads: number;
   calls: number;
   minutes: number;
@@ -227,13 +229,22 @@ export function filterCampaigns(
   query: string,
   status: string,
   sort: string,
+  /** Optional created-between window; ISO timestamps (inclusive). */
+  window: { from?: string; to?: string } = {},
 ) {
+  const from = window.from ? Date.parse(window.from) : NaN;
+  const to = window.to ? Date.parse(window.to) : NaN;
   return campaigns
-    .filter(
-      (c) =>
-        c.name.toLowerCase().includes(query.toLowerCase()) &&
-        (status === "All" || c.status === status),
-    )
+    .filter((c) => {
+      if (!c.name.toLowerCase().includes(query.toLowerCase())) return false;
+      if (status !== "All" && c.status !== status) return false;
+      if (!Number.isNaN(from) || !Number.isNaN(to)) {
+        const at = Date.parse(c.createdAt ?? `${c.created}T00:00:00Z`);
+        if (!Number.isNaN(from) && at < from) return false;
+        if (!Number.isNaN(to) && at > to) return false;
+      }
+      return true;
+    })
     .sort((a, b) =>
       sort === "name"
         ? a.name.localeCompare(b.name)

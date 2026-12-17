@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { CampaignForm, Picker } from "./CampaignControls";
 import { CampaignDetail, Status } from "./CampaignDetail";
 import { CampaignWizard } from "./CampaignWizard";
+import { DateTimeRange, localToIso } from "./CallRecordControls";
 import { campaignStatuses, filterCampaigns, type Campaign } from "@/lib/campaigns";
 import { campaignFromRow, leadFromRow } from "@/lib/campaigns.adapter";
 import {
@@ -35,6 +36,8 @@ export function Campaigns() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
   const [sort, setSort] = useState("newest");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [form, setForm] = useState<"create" | "edit" | null>(null);
 
   // While a campaign is dialling, results arrive from the voice engine in the background.
@@ -70,7 +73,11 @@ export function Campaigns() {
         (leadsQuery.data?.leads ?? []).map(leadFromRow),
       )
     : undefined;
-  const visible = filterCampaigns(campaigns, query, status, sort);
+  const windowOk = !(from && to && from > to);
+  const visible = filterCampaigns(campaigns, query, status, sort, {
+    from: windowOk ? localToIso(from) : undefined,
+    to: windowOk ? localToIso(to) : undefined,
+  });
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["campaigns"] });
@@ -239,6 +246,14 @@ export function Campaigns() {
                 className="h-10 w-44"
               />
             </div>
+            <DateTimeRange
+              from={from}
+              to={to}
+              onChange={(next) => {
+                setFrom(next.from);
+                setTo(next.to);
+              }}
+            />
             <div className="flex flex-wrap gap-1" aria-label="Campaign status filters">
               {["All", ...campaignStatuses].map((s) => (
                 <Button
@@ -311,6 +326,8 @@ export function Campaigns() {
                   onClick={() => {
                     setQuery("");
                     setStatus("All");
+                    setFrom("");
+                    setTo("");
                   }}
                 >
                   Clear filters

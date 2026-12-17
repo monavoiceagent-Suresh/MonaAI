@@ -37,6 +37,7 @@ export function campaignFromRow(
     purpose: row.purpose,
     status: row.status as CampaignStatus,
     created: row.createdAt.toISOString().slice(0, 10),
+    createdAt: row.createdAt.toISOString(),
     leads: leadCount,
     calls: stats.calls,
     minutes: stats.minutes,

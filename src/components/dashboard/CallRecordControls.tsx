@@ -10,6 +10,61 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+/** Turn a datetime-local value (browser time) into an ISO string, or undefined if empty/invalid. */
+export function localToIso(value: string): string | undefined {
+  if (!value) return undefined;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+/** From / To date-and-time pickers. Values are datetime-local strings. */
+export function DateTimeRange({
+  from,
+  to,
+  onChange,
+}: {
+  from: string;
+  to: string;
+  onChange: (next: { from: string; to: string }) => void;
+}) {
+  const invalid = Boolean(from && to && from > to);
+  const field = "h-10 w-full rounded-md border border-input bg-card px-3 text-sm";
+  return (
+    <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Date and time range">
+      <label className="grid min-w-52 flex-1 gap-1 text-xs text-muted-foreground sm:flex-none">
+        From
+        <input
+          type="datetime-local"
+          className={field}
+          value={from}
+          max={to || undefined}
+          onChange={(e) => onChange({ from: e.target.value, to })}
+        />
+      </label>
+      <label className="grid min-w-52 flex-1 gap-1 text-xs text-muted-foreground sm:flex-none">
+        To
+        <input
+          type="datetime-local"
+          className={field}
+          value={to}
+          min={from || undefined}
+          onChange={(e) => onChange({ from, to: e.target.value })}
+        />
+      </label>
+      {(from || to) && (
+        <Button variant="ghost" size="sm" onClick={() => onChange({ from: "", to: "" })}>
+          Clear dates
+        </Button>
+      )}
+      {invalid && (
+        <p role="alert" className="w-full text-xs text-destructive">
+          "From" must be earlier than "To".
+        </p>
+      )}
+    </div>
+  );
+}
+
 export const dateOptions = [
   ["All", "All time"],
   ["Today", "Today"],

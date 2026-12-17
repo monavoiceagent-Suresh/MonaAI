@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { monaLogoUrl } from "@/lib/branding";
+import { MobileNav } from "@/components/MobileNav";
 import {
   SUPER_ADMIN_SESSION_QUERY_KEY,
   superAdminSignOut,
@@ -49,11 +50,25 @@ export function SuperAdminShell({ active, children }: { active: string; children
   if (status !== "signed-in") return null;
   const name = user?.fullName || user?.email.split("@")[0] || "Super Admin";
   const initial = name.charAt(0).toUpperCase();
+  const logout = () => {
+    void superAdminSignOut().then(() => {
+      queryClient.setQueryData(SUPER_ADMIN_SESSION_QUERY_KEY, { user: null });
+      return navigate({ to: "/super-admin/login", replace: true });
+    });
+  };
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
+      <MobileNav
+        items={menu}
+        active={active}
+        ariaLabel="Super Admin"
+        name={name}
+        email={user?.email}
+        onLogout={logout}
+      />
       <aside
-        className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-border bg-card transition-all duration-300 ${collapsed ? "w-20" : "w-20 lg:w-64"}`}
+        className={`sticky top-0 hidden h-screen md:flex shrink-0 flex-col border-r border-border bg-card transition-all duration-300 ${collapsed ? "w-20" : "w-20 lg:w-64"}`}
       >
         <div className="relative flex items-center justify-center gap-3 border-b border-border px-4 py-5">
           {collapsed ? (
@@ -134,7 +149,7 @@ export function SuperAdminShell({ active, children }: { active: string; children
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-4 md:p-7 xl:p-10">{children}</main>
+      <main className="min-w-0 flex-1 p-4 sm:p-5 md:p-7 xl:p-10">{children}</main>
     </div>
   );
 }
