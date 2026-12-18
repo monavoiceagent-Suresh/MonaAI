@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -197,7 +198,7 @@ export function PhoneNumbers() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm">
+            <CardTable className="w-full min-w-[820px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3 font-medium">Number</th>
@@ -299,7 +300,7 @@ export function PhoneNumbers() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </CardTable>
           </div>
         )}
         {numbers.data && numbers.data.total > numbers.data.pageSize && (

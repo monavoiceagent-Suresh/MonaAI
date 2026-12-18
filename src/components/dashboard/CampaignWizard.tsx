@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -554,7 +555,7 @@ export function CampaignWizard({
                   </Button>
                 </div>
                 <div className="max-h-80 overflow-auto rounded-lg border border-border">
-                  <table className="w-full text-left text-sm">
+                  <CardTable className="w-full text-left text-sm">
                     <thead className="sticky top-0 bg-muted">
                       <tr>
                         <th className="px-4 py-3 font-medium">Name</th>
@@ -580,7 +581,7 @@ export function CampaignWizard({
                             </tr>
                           ))}
                     </tbody>
-                  </table>
+                  </CardTable>
                   {preview === "errors" && !uploadErrors.length && (
                     <p className="p-6 text-sm text-muted-foreground">No errors found.</p>
                   )}
@@ -661,7 +662,7 @@ export function CampaignWizard({
             <DialogDescription>Sample data · replace with your contacts.</DialogDescription>
           </DialogHeader>
           <div className="overflow-auto">
-            <table className="w-full text-left text-sm">
+            <CardTable className="w-full text-left text-sm">
               <thead>
                 <tr>
                   {contactTemplate[0]?.map((s) => (
@@ -680,7 +681,7 @@ export function CampaignWizard({
                   ))}
                 </tr>
               </tbody>
-            </table>
+            </CardTable>
           </div>
           <Button onClick={() => downloadCsv("mona-contacts-sample.csv", contactTemplate)}>
             <Download />

@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -484,7 +485,7 @@ export function CampaignDetail({
             {filtered.length} lead records available · {fmt(c.leads)} total leads
           </p>
           <div className="overflow-x-auto rounded-lg border border-border bg-card">
-            <table className="w-full min-w-[950px] text-left text-sm">
+            <CardTable className="w-full min-w-[950px] text-left text-sm">
               <thead className="bg-muted/60 text-xs text-muted-foreground">
                 <tr>
                   {[
@@ -528,7 +529,7 @@ export function CampaignDetail({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </CardTable>
             {!filtered.length && (
               <p className="p-10 text-center text-sm text-muted-foreground">
                 No leads match these filters.

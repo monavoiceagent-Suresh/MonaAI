@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -205,7 +206,7 @@ export function Agents() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <CardTable className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3 font-medium">Agent</th>
@@ -262,7 +263,7 @@ export function Agents() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </CardTable>
           </div>
         )}
         {agents.data && agents.data.total > agents.data.pageSize && (

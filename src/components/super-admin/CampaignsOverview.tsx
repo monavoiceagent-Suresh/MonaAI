@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -187,7 +188,7 @@ export function CampaignsOverview() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm">
+            <CardTable className="w-full min-w-[820px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3 font-medium">Campaign</th>
@@ -216,7 +217,7 @@ export function CampaignsOverview() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </CardTable>
           </div>
         )}
         {campaigns.data && campaigns.data.total > campaigns.data.pageSize && (

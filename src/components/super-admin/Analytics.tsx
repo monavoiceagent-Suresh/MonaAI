@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -313,7 +314,7 @@ export function Analytics() {
                   <p className="mt-3 text-sm text-muted-foreground">No activity in this range.</p>
                 ) : (
                   <div className="mt-3 max-h-64 overflow-y-auto">
-                    <table className="w-full text-sm">
+                    <CardTable className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs uppercase tracking-wider text-muted-foreground">
                           <th className="py-1 font-medium">Day</th>
@@ -340,7 +341,7 @@ export function Analytics() {
                             </tr>
                           ))}
                       </tbody>
-                    </table>
+                    </CardTable>
                   </div>
                 )}
               </section>
@@ -468,7 +469,7 @@ export function Analytics() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-sm">
+              <CardTable className="w-full min-w-[980px] text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                     <th className="px-5 py-3 font-medium">Tenant</th>
@@ -510,7 +511,7 @@ export function Analytics() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </CardTable>
             </div>
           )}
           {tenants.data && tenants.data.total > tenants.data.pageSize && (

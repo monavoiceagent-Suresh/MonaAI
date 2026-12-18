@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -454,7 +455,7 @@ export function CallJournal({ direction }: { direction: Direction }) {
             </p>
 
             <div className="overflow-x-auto rounded-lg border border-border bg-card">
-              <table className="w-full min-w-[1000px] text-left text-sm">
+              <CardTable className="w-full min-w-[1000px] text-left text-sm">
                 <thead className="bg-muted/60 text-xs text-muted-foreground">
                   <tr>
                     {[
@@ -548,7 +549,7 @@ export function CallJournal({ direction }: { direction: Direction }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </CardTable>
               {data.total === 0 && (
                 <div className="py-12 text-center">
                   <Search className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />

@@ -1,3 +1,4 @@
+import { CardTable } from "@/components/CardTable";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Phone, PhoneIncoming, PhoneOutgoing, Radio } from "lucide-react";
 import { getCapacitySnapshot } from "@/lib/super-admin-capacity.functions";
@@ -98,7 +99,7 @@ export function ChannelCapacity() {
           <p className="p-6 text-sm text-muted-foreground">No tenant currently holds a channel.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
+            <CardTable className="w-full min-w-[520px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-5 py-3 font-medium">Tenant</th>
@@ -119,7 +120,7 @@ export function ChannelCapacity() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </CardTable>
           </div>
         )}
       </section>
