@@ -53,6 +53,7 @@ export async function issueInvitation(
     fullName: string;
     businessName: string;
     invitedBy: string;
+    role?: "owner" | "viewer";
   },
   now = new Date(),
 ): Promise<InvitationDispatch> {
@@ -65,6 +66,7 @@ export async function issueInvitation(
       email: params.email,
       tokenHash: hashToken(token),
       invitedBy: params.invitedBy,
+      role: params.role ?? "owner",
       expiresAt,
     },
   });
@@ -101,15 +103,26 @@ export interface InvitationSummary {
   expiresAt: string;
 }
 
-/** The most recent invitation for a tenant, for the Super Admin console to show next to the
+/** The tenant's first admin: the account the console shows and manages by default. */
+async function primaryOwnerId(database: PrismaClient, clientId: string): Promise<string | null> {
+  const owner = await database.clientMember.findFirst({
+    where: { clientId, role: "owner" },
+    orderBy: { createdAt: "asc" },
+    select: { userId: true },
+  });
+  return owner?.userId ?? null;
+}
+
+/** The most recent invitation for a tenant's primary admin, for the Super Admin console to show next to the
  * tenant's admin account. Null means none was ever issued (shouldn't happen for a tenant
  * created through createTenantFor, but older/hand-provisioned tenants may have none). */
 export async function getInvitationStatusFor(
   database: PrismaClient,
   clientId: string,
 ): Promise<InvitationSummary | null> {
+  const userId = await primaryOwnerId(database, clientId);
   const invitation = await database.invitation.findFirst({
-    where: { clientId },
+    where: { clientId, ...(userId ? { userId } : {}) },
     orderBy: { createdAt: "desc" },
     select: { email: true, expiresAt: true, acceptedAt: true, revokedAt: true },
   });
@@ -125,7 +138,11 @@ export async function getInvitationStatusFor(
   return { email: invitation.email, status, expiresAt: invitation.expiresAt.toISOString() };
 }
 
-const clientIdSchema = z.object({ clientId: z.string().uuid() });
+// userId picks one member of the tenant; without it, the primary admin.
+const clientIdSchema = z.object({
+  clientId: z.string().uuid(),
+  userId: z.string().uuid().optional(),
+});
 export type ResendInvitationInput = z.infer<typeof clientIdSchema>;
 
 /** Revokes whatever invitation is currently outstanding for this tenant (if any) and issues a
@@ -136,15 +153,17 @@ export async function resendInvitationFor(
   superAdminUserId: string,
   input: ResendInvitationInput,
 ): Promise<{ ok: true; invitation: InvitationDispatch } | { ok: false; reason: string }> {
+  const userId = input.userId ?? (await primaryOwnerId(database, input.clientId));
   const [client, latest] = await Promise.all([
     database.client.findUnique({ where: { id: input.clientId }, select: { id: true, name: true } }),
     database.invitation.findFirst({
-      where: { clientId: input.clientId },
+      where: { clientId: input.clientId, ...(userId ? { userId } : {}) },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
         userId: true,
         email: true,
+        role: true,
         acceptedAt: true,
         user: { select: { fullName: true, passwordHash: true } },
       },
@@ -167,6 +186,7 @@ export async function resendInvitationFor(
       fullName: latest.user.fullName,
       businessName: client.name,
       invitedBy: superAdminUserId,
+      role: latest.role === "viewer" ? "viewer" : "owner",
     },
     now,
   );
@@ -180,8 +200,14 @@ export async function revokeInvitationFor(
   superAdminUserId: string,
   input: ResendInvitationInput,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const userId = input.userId ?? (await primaryOwnerId(database, input.clientId));
   const pending = await database.invitation.findFirst({
-    where: { clientId: input.clientId, acceptedAt: null, revokedAt: null },
+    where: {
+      clientId: input.clientId,
+      ...(userId ? { userId } : {}),
+      acceptedAt: null,
+      revokedAt: null,
+    },
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });

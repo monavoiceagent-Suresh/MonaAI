@@ -5,7 +5,7 @@ import { getEngineRecording } from "./voice-engine/client";
 import { currentWorkspaceClient } from "./workspace.functions";
 
 vi.mock("./db.server", () => ({ db: {} }));
-vi.mock("./auth.server", () => ({ requireAuth: {} }));
+vi.mock("./auth.server", () => ({ requireAuth: {}, requireEditor: {} }));
 vi.mock("./workspace.functions", () => ({ currentWorkspaceClient: vi.fn() }));
 vi.mock("./voice-engine/client", () => ({ getEngineRecording: vi.fn(), getEngineCall: vi.fn() }));
 

@@ -1,3 +1,4 @@
+import { useViewOnly } from "@/lib/use-view-only";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -49,6 +50,7 @@ const networkOutcomes = [
   { name: "Short hangup", description: "The call ended quickly without a meaningful exchange." },
 ];
 export function CallOutcomeRules() {
+  const viewOnly = useViewOnly();
   const queryClient = useQueryClient();
   const result = useQuery({
     queryKey: ["call-outcome-settings"],
@@ -372,7 +374,7 @@ export function CallOutcomeRules() {
           <span className="text-xs text-muted-foreground">
             {dirty ? "Unsaved changes" : "Up to date"}
           </span>
-          <Button disabled={!dirty || Boolean(error) || saving} onClick={saveRules}>
+          <Button disabled={viewOnly || !dirty || Boolean(error) || saving} onClick={saveRules}>
             <Save />
             {saving ? "Saving…" : "Save changes"}
           </Button>

@@ -1,3 +1,4 @@
+import { useViewOnly } from "@/lib/use-view-only";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -32,6 +33,7 @@ const LIVE_REFRESH_MS = 10_000;
 
 export function Campaigns() {
   const queryClient = useQueryClient();
+  const viewOnly = useViewOnly();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
@@ -184,10 +186,12 @@ export function Campaigns() {
                 Campaigns<span className="text-primary">.</span>
               </h1>
             </div>
+            {!viewOnly && (
             <Button onClick={() => setForm("create")} className="h-10" disabled={noWorkspace}>
               <Plus />
               Create new campaign
             </Button>
+            )}
           </header>
           {noWorkspace && (
             <p className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">

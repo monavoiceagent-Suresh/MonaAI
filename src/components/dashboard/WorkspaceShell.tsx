@@ -1,3 +1,4 @@
+import { useViewOnly } from "@/lib/use-view-only";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -41,6 +42,7 @@ export function WorkspaceShell({ active, children }: { active: string; children:
   const queryClient = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
   const { status, user } = useAuthSession();
+  const viewOnly = useViewOnly();
   useEffect(() => {
     if (status === "signed-out") void navigate({ to: "/login", replace: true });
   }, [status, navigate]);
@@ -183,7 +185,14 @@ export function WorkspaceShell({ active, children }: { active: string; children:
           </Button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-4 sm:p-5 md:p-7 xl:p-10">{children}</main>
+      <main className="min-w-0 flex-1 p-4 sm:p-5 md:p-7 xl:p-10">
+        {viewOnly && (
+          <p className="mb-5 rounded-lg border border-border bg-muted/40 px-4 py-2 text-sm text-muted-foreground">
+            View only: you can see this workspace but not change it.
+          </p>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

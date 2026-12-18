@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Campaign as CampaignRow, PrismaClient } from "@prisma/client";
 
-import { requireAuth } from "@/lib/auth.server";
+import { requireAuth, requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
@@ -650,7 +650,7 @@ export const listCampaigns = createServerFn({ method: "GET" })
   .handler(({ context }) => listCampaignsFor(db, context.userId));
 
 export const createCampaign = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(createCampaignSchema)
   .handler(async ({ context, data }) => {
     // Persist campaign + imported leads together, then register work with the existing engine
@@ -675,7 +675,7 @@ export const createCampaign = createServerFn({ method: "POST" })
   });
 
 export const updateCampaignStatus = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(z.object({ campaignId: z.string().uuid(), nextStatus: statusSchema }))
   .handler(async ({ context, data }) => {
     if (data.nextStatus === "Paused" || data.nextStatus === "Completed") {
@@ -687,12 +687,12 @@ export const updateCampaignStatus = createServerFn({ method: "POST" })
   });
 
 export const updateCampaignDetails = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(updateCampaignDetailsSchema)
   .handler(({ context, data }) => updateCampaignDetailsFor(db, context.userId, data));
 
 export const startCampaignDispatch = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(z.object({ campaignId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
     const client = await currentWorkspaceClient(db, context.userId);

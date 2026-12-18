@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { requireAuth } from "@/lib/auth.server";
+import { requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
 import { engineOutcomeRulesForClient } from "@/lib/call-outcome-settings.functions";
@@ -162,6 +162,6 @@ export async function placeTestOutboundCall(
 }
 
 export const testOutboundCall = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(inputSchema)
   .handler(({ context, data }) => placeTestOutboundCall(db, context.userId, data));

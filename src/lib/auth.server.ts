@@ -2,7 +2,7 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getCookie } from "@tanstack/react-start/server";
 
 import { db } from "@/lib/db.server";
-import { isSuperAdminUser, resolveSession, SESSION_COOKIE } from "@/lib/sessions";
+import { isSuperAdminUser, isViewOnlyUser, resolveSession, SESSION_COOKIE } from "@/lib/sessions";
 
 // A plain Error, not a subclass: TanStack Start serializes thrown server errors back to the
 // browser via seroval, which can't reconstruct a custom Error subclass — that crash shows up to
@@ -30,3 +30,16 @@ export const requireSuperAdmin = createMiddleware({ type: "function" }).server(a
   }
   return next({ context: { userId: user.id, email: user.email, fullName: user.fullName } });
 });
+
+/**
+ * requireAuth, and the caller may change things: a view-only user is refused. Every tenant server
+ * function that changes data, places a call or spends money must use this, not requireAuth.
+ */
+export const requireEditor = createMiddleware({ type: "function" })
+  .middleware([requireAuth])
+  .server(async ({ next, context }) => {
+    if (await isViewOnlyUser(db, context.userId)) {
+      throw new Error("Your account is view only.");
+    }
+    return next();
+  });

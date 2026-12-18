@@ -4,6 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 
 import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
+import { isViewOnlyUser } from "@/lib/sessions";
 import { bucketCalls, rangeStart, summarizeCalls, type Range } from "@/lib/workspace-metrics";
 
 const rangeSchema = z.enum(["today", "7d", "30d"]);
@@ -191,3 +192,8 @@ export const getWorkspaceOverview = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(rangeSchema)
   .handler(({ context, data }) => getWorkspaceOverviewFor(db, context.userId, data));
+
+/** For hiding editing controls; the server refuses the changes regardless (requireEditor). */
+export const getViewOnly = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(({ context }) => isViewOnlyUser(db, context.userId));

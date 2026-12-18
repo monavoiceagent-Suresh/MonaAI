@@ -1,3 +1,4 @@
+import { useViewOnly } from "@/lib/use-view-only";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -75,6 +76,7 @@ function PublishHistory({
   busy: boolean;
   onRollback: (publication: PublicationView) => void;
 }) {
+  const viewOnly = useViewOnly();
   const liveId = number.live?.id;
   return (
     <div className="space-y-2 border-t border-border pt-4">
@@ -105,7 +107,7 @@ function PublishHistory({
             </span>
           </span>
           {p.status === "synced" && p.id !== liveId && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => onRollback(p)}>
+            <Button variant="ghost" size="sm" disabled={viewOnly || busy} onClick={() => onRollback(p)}>
               <RotateCcw />
               Publish this again
             </Button>
@@ -125,6 +127,7 @@ function NumberCard({
   personas: string[][];
   onChanged: () => Promise<unknown>;
 }) {
+  const viewOnly = useViewOnly();
   const saved: Draft = {
     phone: number.phone,
     personaKey: number.personaKey,
@@ -266,7 +269,7 @@ function NumberCard({
         <p className="text-xs text-muted-foreground">
           Saving keeps a draft. Calls change only when you publish.
         </p>
-        <div className="flex flex-wrap gap-2">
+        <fieldset disabled={viewOnly} className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             disabled={busy}
@@ -305,7 +308,7 @@ function NumberCard({
             <Send />
             Publish
           </Button>
-        </div>
+        </fieldset>
       </div>
 
       <PublishHistory number={number} busy={busy} onRollback={(p) => publish(p)} />
@@ -322,6 +325,7 @@ function AddNumber({
   onAdded: () => Promise<unknown>;
   initialPhone?: string;
 }) {
+  const viewOnly = useViewOnly();
   const [draft, setDraft] = useState<Draft>({
     phone: initialPhone,
     personaKey: "",
@@ -394,7 +398,7 @@ function AddNumber({
           {error}
         </p>
       )}
-      <Button type="submit" disabled={busy || !personas.length || phoneIssue !== null}>
+      <Button type="submit" disabled={viewOnly || busy || !personas.length || phoneIssue !== null}>
         <Plus />
         Add number
       </Button>

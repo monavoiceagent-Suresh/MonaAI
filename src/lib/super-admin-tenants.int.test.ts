@@ -14,6 +14,12 @@ import {
   setTenantStatusFor,
   updateTenantFor,
 } from "@/lib/super-admin-tenants.functions";
+import {
+  addTenantMemberFor,
+  listTenantMembersFor,
+  removeTenantMemberFor,
+} from "@/lib/super-admin-members.functions";
+import { isViewOnlyUser } from "@/lib/sessions";
 
 const SUPER_ADMIN_ID = randomUUID();
 const clientIds: string[] = [];
@@ -290,5 +296,36 @@ describe("deleteTenantPermanentlyFor", () => {
       confirmName: "anything",
     });
     expect(result).toEqual({ ok: false, reason: "Tenant not found." });
+  });
+});
+
+describe("tenant members", () => {
+  it("adds a view-only user, refuses to remove the last admin, and removes the user", async () => {
+    const created = await createTenantFor(db, SUPER_ADMIN_ID, {
+      businessName: "Members Co",
+      adminFullName: "First Admin",
+      adminEmail: `members-admin-${Date.now()}@example.test`,
+    });
+    if (!created.ok) throw new Error(created.reason);
+    const added = await addTenantMemberFor(db, SUPER_ADMIN_ID, {
+      clientId: created.clientId,
+      fullName: "Read Only",
+      email: `members-viewer-${Date.now()}@example.test`,
+      role: "viewer",
+    });
+    expect(added.ok).toBe(true);
+    const [admin, viewer] = await listTenantMembersFor(db, created.clientId);
+    expect(await isViewOnlyUser(db, viewer!.userId)).toBe(true);
+    expect(await isViewOnlyUser(db, admin!.userId)).toBe(false);
+    const target = { clientId: created.clientId };
+    expect(
+      (await removeTenantMemberFor(db, SUPER_ADMIN_ID, { ...target, userId: admin!.userId })).ok,
+    ).toBe(false);
+    expect(
+      (await removeTenantMemberFor(db, SUPER_ADMIN_ID, { ...target, userId: viewer!.userId })).ok,
+    ).toBe(true);
+    expect(await db.user.findUnique({ where: { id: viewer!.userId } })).toBeNull();
+    await db.client.delete({ where: { id: created.clientId } });
+    await db.user.delete({ where: { id: admin!.userId } });
   });
 });

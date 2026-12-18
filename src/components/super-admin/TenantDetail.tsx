@@ -38,6 +38,7 @@ import {
   revokeInvitation,
   type InvitationSummary,
 } from "@/lib/invitations.functions";
+import { TenantMembers } from "@/components/super-admin/TenantMembers";
 import { VoiceProviderSettings } from "@/components/super-admin/VoiceProviderSettings";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -240,6 +241,8 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         )}
         {!t.accountActivated && <InvitationPanel tenantId={tenantId} invitation={t.invitation} />}
       </section>
+
+      <TenantMembers tenantId={tenantId} />
 
       <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
         <h2 className="font-semibold text-foreground">Access</h2>

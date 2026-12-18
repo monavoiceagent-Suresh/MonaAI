@@ -35,6 +35,8 @@ export const campaignOutcomes = [
   "Interested",
   "Info requested",
   "Meeting booked",
+  "Switched off",
+  "Not reachable",
 ];
 export const contactTemplate = [
   ["name", "number"],

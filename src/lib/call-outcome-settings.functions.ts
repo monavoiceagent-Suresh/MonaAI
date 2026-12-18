@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PrismaClient } from "@prisma/client";
 
-import { requireAuth } from "@/lib/auth.server";
+import { requireAuth, requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
 import {
@@ -129,6 +129,6 @@ export const getCallOutcomeSettings = createServerFn({ method: "GET" })
   .handler(({ context }) => getCallOutcomeSettingsFor(db, context.userId));
 
 export const saveCallOutcomeSettings = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(saveSchema)
   .handler(({ context, data }) => saveCallOutcomeSettingsFor(db, context.userId, data));

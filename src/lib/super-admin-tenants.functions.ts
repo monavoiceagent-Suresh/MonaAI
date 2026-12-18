@@ -83,6 +83,7 @@ export async function listTenantsFor(
         createdAt: true,
         members: {
           where: { role: "owner" },
+          orderBy: { createdAt: "asc" },
           take: 1,
           select: { user: { select: { email: true, fullName: true } } },
         },
@@ -220,6 +221,7 @@ export async function getTenantDetailFor(
       createdAt: true,
       members: {
         where: { role: "owner" },
+        orderBy: { createdAt: "asc" },
         take: 1,
         select: { user: { select: { email: true, fullName: true, passwordHash: true } } },
       },

@@ -7,7 +7,7 @@ import {
   type PrismaClient,
 } from "@prisma/client";
 
-import { requireAuth } from "@/lib/auth.server";
+import { requireAuth, requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
@@ -228,11 +228,11 @@ export const listPrompts = createServerFn({ method: "GET" })
   .handler(({ context }) => listPromptsFor(db, context.userId));
 
 export const deletePrompt = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(z.object({ promptId: z.string().uuid() }))
   .handler(({ context, data }) => deletePromptFor(db, context.userId, data));
 
 export const savePromptVersion = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(z.object({ promptId: z.string().uuid().nullable(), content: promptContentSchema }))
   .handler(({ context, data }) => savePromptVersionFor(db, context.userId, data));

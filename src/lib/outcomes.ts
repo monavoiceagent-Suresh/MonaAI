@@ -11,6 +11,8 @@ export const normalizedOutcomes = [
   "Not interested",
   "Short hangup",
   "Voicemail",
+  "Switched off",
+  "Not reachable",
   "Not picked up",
   "Inconclusive",
 ] as const;
@@ -40,6 +42,9 @@ const ENGINE_OUTCOMES: Record<string, string> = {
   enquiry_answered: "Info requested",
   // added by the engine when the conversation could not be classified
   extraction_failed: "Inconclusive",
+  // a network recording answered instead of a person (agent/app/unreachable.py)
+  switched_off: "Switched off",
+  not_reachable: "Not reachable",
 };
 
 // How an attempt ended when nobody was reached (Exotel's statuses and the engine's own).

@@ -13,7 +13,7 @@ import {
   previewRecognitionHints,
 } from "./recognition-hints";
 
-vi.mock("@/lib/auth.server", () => ({ requireAuth: {} }));
+vi.mock("@/lib/auth.server", () => ({ requireAuth: {}, requireEditor: {} }));
 vi.mock("@/lib/db.server", () => ({ db: {} }));
 
 const terms = (hints: string) => previewRecognitionHints(hints).terms;

@@ -1,3 +1,4 @@
+import { useViewOnly } from "@/lib/use-view-only";
 import { CardTable } from "@/components/CardTable";
 import { useRef, useState } from "react";
 import {
@@ -72,6 +73,7 @@ export function CampaignDetail({
   onEdit: () => void;
   onUpdate: (c: Campaign) => void;
 }) {
+  const viewOnly = useViewOnly();
   const [tab, setTab] = useState("results");
   const [search, setSearch] = useState("");
   const [queue, setQueue] = useState("All");
@@ -130,7 +132,7 @@ export function CampaignDetail({
             })}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <fieldset disabled={viewOnly} className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={onEdit}>
             <Pencil />
             Edit
@@ -153,7 +155,7 @@ export function CampaignDetail({
             {c.status === "Active" ? <Pause /> : <Play />}
             {c.status === "Active" ? "Pause" : c.status === "Scheduled" ? "Start" : "Resume"}
           </Button>
-        </div>
+        </fieldset>
       </header>
       <div className="grid grid-cols-2 gap-4 border-y border-border py-6 xl:grid-cols-4">
         {[
@@ -191,7 +193,7 @@ export function CampaignDetail({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">Saved to your workspace</span>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => fileRef.current?.click()}>
+          <Button variant="outline" disabled={viewOnly} onClick={() => fileRef.current?.click()}>
             <Upload />
             Upload leads
           </Button>

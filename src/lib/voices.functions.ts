@@ -5,7 +5,7 @@ import type { PrismaClient } from "@prisma/client";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAuth } from "@/lib/auth.server";
+import { requireAuth, requireEditor } from "@/lib/auth.server";
 import { engineErrorReason, listEngineVoices, previewEngineVoice } from "@/lib/voice-engine/client";
 import type { EngineVoicesResult } from "@/lib/voice-engine/types";
 import { db } from "@/lib/db.server";
@@ -78,6 +78,6 @@ export async function previewVoiceFor(
 }
 
 export const previewVoice = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(z.object({ voiceId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) }))
   .handler(({ context, data }) => previewVoiceFor(db, context.userId, data.voiceId));

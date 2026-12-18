@@ -147,3 +147,14 @@ export async function signInSuperAdminWithPassword(
   }
   return result;
 }
+
+/** Whether the caller's workspace membership is a view-only ("viewer") one. Looks at the same
+ * (oldest) membership currentWorkspaceClient resolves the workspace from. */
+export async function isViewOnlyUser(database: PrismaClient, userId: string): Promise<boolean> {
+  const membership = await database.clientMember.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+    select: { role: true },
+  });
+  return membership?.role === "viewer";
+}

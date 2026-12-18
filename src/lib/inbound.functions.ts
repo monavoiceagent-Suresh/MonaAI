@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
-import { requireAuth } from "@/lib/auth.server";
+import { requireAuth, requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { phoneProblem } from "@/lib/inbound-numbers";
@@ -667,7 +667,7 @@ export const listInboundNumbers = createServerFn({ method: "GET" })
   .handler(({ context }) => listInboundNumbersFor(db, context.userId));
 
 export const saveInboundNumber = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(inboundNumberSchema)
   .handler(async ({ context, data }) => {
     const saved = await saveInboundNumberFor(db, context.userId, data);
@@ -675,7 +675,7 @@ export const saveInboundNumber = createServerFn({ method: "POST" })
   });
 
 export const publishInboundNumber = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(
     z.object({
       numberId: z.string().uuid(),
@@ -685,7 +685,7 @@ export const publishInboundNumber = createServerFn({ method: "POST" })
   .handler(({ context, data }) => publishInboundNumberFor(db, context.userId, data));
 
 export const refreshInboundNumber = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
+  .middleware([requireEditor])
   .validator(z.object({ numberId: z.string().uuid() }))
   .handler(({ context, data }) => refreshInboundNumberFor(db, context.userId, data));
 
