@@ -43,6 +43,7 @@ import {
 } from "@/lib/call-records";
 import { exportCalls, getCallRecording, getCallTranscript, listCalls } from "@/lib/calls.functions";
 import { AudioAction } from "./AudioAction";
+import { useWorkspaceServices } from "@/lib/use-workspace-services";
 
 type Direction = "inbound" | "outbound";
 
@@ -130,6 +131,7 @@ function Transcript({ call }: { call: CallRecordView }) {
 }
 
 function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: () => void }) {
+  const recordingEnabled = useWorkspaceServices().recording;
   return (
     <Dialog open={call !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
@@ -182,12 +184,14 @@ function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: 
               <div className="border-t border-border pt-4">
                 <h3 className="mb-2 font-medium">Transcript</h3>
                 <Transcript call={call} />
-                <AudioAction
-                  key={call.id}
-                  label="Play recording"
-                  unavailable="Recording unavailable. Try again later."
-                  load={() => getCallRecording({ data: { callId: call.id } })}
-                />
+                {recordingEnabled && (
+                  <AudioAction
+                    key={call.id}
+                    label="Play recording"
+                    unavailable="Recording unavailable. Try again later."
+                    load={() => getCallRecording({ data: { callId: call.id } })}
+                  />
+                )}
               </div>
             </div>
           </>

@@ -1,4 +1,7 @@
+import { toast } from "sonner";
 import { useViewOnly } from "@/lib/use-view-only";
+import { useWorkspaceServices } from "@/lib/use-workspace-services";
+import { authorizeLeadExport } from "@/lib/tenant-services.functions";
 import { CardTable } from "@/components/CardTable";
 import { useRef, useState } from "react";
 import {
@@ -74,6 +77,7 @@ export function CampaignDetail({
   onUpdate: (c: Campaign) => void;
 }) {
   const viewOnly = useViewOnly();
+  const leadExportEnabled = useWorkspaceServices().leadExport;
   const [tab, setTab] = useState("results");
   const [search, setSearch] = useState("");
   const [queue, setQueue] = useState("All");
@@ -93,7 +97,8 @@ export function CampaignDetail({
   const queueCounts = reference
     ? [635 + Math.max(0, c.leads - 1208), 25, 5, 220, 323]
     : queueStates.map((s) => c.rows.filter((l) => l.queue === s).length);
-  const report = () =>
+  const report = async () => {
+    await authorizeLeadExport();
     downloadCsv(`${c.name}-report.csv`, [
       ["Campaign", "Status", "Total leads", "Calls made", "AI minutes", "Interested leads"],
       [c.name, c.status, String(c.leads), String(c.calls), String(c.minutes), String(c.interested)],
@@ -110,6 +115,7 @@ export function CampaignDetail({
         l.followUp,
       ]),
     ]);
+  };
   return (
     <div className="space-y-7">
       <Button variant="ghost" className="-ml-3 text-muted-foreground" onClick={onBack}>
@@ -197,10 +203,12 @@ export function CampaignDetail({
             <Upload />
             Upload leads
           </Button>
-          <Button variant="outline" onClick={report}>
-            <Download />
-            Report
-          </Button>
+          {leadExportEnabled && (
+            <Button variant="outline" onClick={() => void report().catch((e) => toast.error(e instanceof Error ? e.message : "Export failed."))}>
+              <Download />
+              Report
+            </Button>
+          )}
         </div>
       </div>
       <input

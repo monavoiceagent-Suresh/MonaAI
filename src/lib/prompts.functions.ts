@@ -11,6 +11,7 @@ import { requireAuth, requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
+import { assertServiceEnabled } from "@/lib/tenant-services.server";
 import {
   newPromptContent,
   promptLanguages,
@@ -235,4 +236,8 @@ export const deletePrompt = createServerFn({ method: "POST" })
 export const savePromptVersion = createServerFn({ method: "POST" })
   .middleware([requireEditor])
   .validator(z.object({ promptId: z.string().uuid().nullable(), content: promptContentSchema }))
-  .handler(({ context, data }) => savePromptVersionFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    // A new persona (no promptId yet) is the persona builder; editing an existing one is not.
+    if (data.promptId === null) await assertServiceEnabled(db, context.userId, "personaBuilder");
+    return savePromptVersionFor(db, context.userId, data);
+  });

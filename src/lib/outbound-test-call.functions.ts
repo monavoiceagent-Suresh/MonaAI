@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireEditor } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
+import { assertServiceEnabled } from "@/lib/tenant-services.server";
 import { engineOutcomeRulesForClient } from "@/lib/call-outcome-settings.functions";
 import { engineErrorReason, placeTestCall } from "@/lib/voice-engine/client";
 import { personaSnapshot, workflowForPurpose } from "@/lib/voice-engine/persona";
@@ -164,4 +165,7 @@ export async function placeTestOutboundCall(
 export const testOutboundCall = createServerFn({ method: "POST" })
   .middleware([requireEditor])
   .validator(inputSchema)
-  .handler(({ context, data }) => placeTestOutboundCall(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertServiceEnabled(db, context.userId, "outbound");
+    return placeTestOutboundCall(db, context.userId, data);
+  });

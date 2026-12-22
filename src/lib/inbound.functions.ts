@@ -8,6 +8,7 @@ import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { phoneProblem } from "@/lib/inbound-numbers";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
+import { assertServiceEnabled } from "@/lib/tenant-services.server";
 import { personaSnapshot } from "@/lib/voice-engine/persona";
 import { engineProviderConfigForPersona } from "@/lib/voice-provider-settings.functions";
 import {
@@ -670,6 +671,7 @@ export const saveInboundNumber = createServerFn({ method: "POST" })
   .middleware([requireEditor])
   .validator(inboundNumberSchema)
   .handler(async ({ context, data }) => {
+    await assertServiceEnabled(db, context.userId, "inbound");
     const saved = await saveInboundNumberFor(db, context.userId, data);
     return { numberId: saved.id };
   });
@@ -682,12 +684,18 @@ export const publishInboundNumber = createServerFn({ method: "POST" })
       rollbackToPublicationId: z.string().uuid().optional(),
     }),
   )
-  .handler(({ context, data }) => publishInboundNumberFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertServiceEnabled(db, context.userId, "inbound");
+    return publishInboundNumberFor(db, context.userId, data);
+  });
 
 export const refreshInboundNumber = createServerFn({ method: "POST" })
   .middleware([requireEditor])
   .validator(z.object({ numberId: z.string().uuid() }))
-  .handler(({ context, data }) => refreshInboundNumberFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertServiceEnabled(db, context.userId, "inbound");
+    return refreshInboundNumberFor(db, context.userId, data);
+  });
 
 export async function publishInboundNumberFor(
   database: PrismaClient,

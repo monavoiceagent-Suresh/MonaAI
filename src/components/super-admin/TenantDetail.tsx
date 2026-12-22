@@ -40,6 +40,7 @@ import {
 } from "@/lib/invitations.functions";
 import { TenantMembers } from "@/components/super-admin/TenantMembers";
 import { VoiceProviderSettings } from "@/components/super-admin/VoiceProviderSettings";
+import { TenantServices } from "@/components/super-admin/TenantServices";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
@@ -299,6 +300,17 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
               </Button>
             </div>
           )}
+      </section>
+
+      <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+        <h2 className="font-semibold text-foreground">Services</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          What this tenant's workspace can use. A switched-off service disappears from their
+          dashboard and is refused by the server.
+        </p>
+        <div className="mt-4">
+          <TenantServices clientId={tenantId} />
+        </div>
       </section>
 
       <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
