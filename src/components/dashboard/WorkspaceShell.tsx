@@ -20,6 +20,8 @@ import { SESSION_QUERY_KEY, signOutCurrentUser, useAuthSession } from "@/lib/aut
 import { monaLogoUrl } from "@/lib/branding";
 import { getWorkspaceCredits } from "@/lib/workspace.functions";
 import { MobileNav } from "@/components/MobileNav";
+import { useWorkspaceServices } from "@/lib/use-workspace-services";
+import { servicePageLabels, tenantServiceInfo } from "@/lib/tenant-services";
 
 const menu = [
   { label: "Dashboard", icon: LayoutGrid },
@@ -43,6 +45,13 @@ export function WorkspaceShell({ active, children }: { active: string; children:
   const [collapsed, setCollapsed] = useState(false);
   const { status, user } = useAuthSession();
   const viewOnly = useViewOnly();
+  const services = useWorkspaceServices();
+  const visibleMenu = menu.filter((m) => {
+    const service = servicePageLabels[m.label];
+    return !service || services[service];
+  });
+  const pageService = servicePageLabels[active];
+  const pageBlocked = pageService !== undefined && !services[pageService];
   useEffect(() => {
     if (status === "signed-out") void navigate({ to: "/login", replace: true });
   }, [status, navigate]);
@@ -63,7 +72,7 @@ export function WorkspaceShell({ active, children }: { active: string; children:
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
       <MobileNav
-        items={menu.map((m) => ({ ...m, to: menuRoutes[m.label] }))}
+        items={visibleMenu.map((m) => ({ ...m, to: menuRoutes[m.label] }))}
         active={active}
         ariaLabel="Workspace"
         name={name}
@@ -94,7 +103,7 @@ export function WorkspaceShell({ active, children }: { active: string; children:
           </Button>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5" aria-label="Workspace">
-          {menu.map(({ label, icon: Icon }) => {
+          {visibleMenu.map(({ label, icon: Icon }) => {
             const content = (
               <>
                 <Icon className="h-5 w-5 shrink-0" />
@@ -191,7 +200,16 @@ export function WorkspaceShell({ active, children }: { active: string; children:
             View only: you can see this workspace but not change it.
           </p>
         )}
-        {children}
+        {pageBlocked && pageService ? (
+          <div className="mx-auto max-w-lg py-24 text-center">
+            <h1 className="text-2xl font-semibold">{tenantServiceInfo[pageService].label} isn't enabled</h1>
+            <p className="mt-3 text-sm text-muted-foreground">
+              This service isn't part of your workspace. Contact your administrator to have it turned on.
+            </p>
+          </div>
+        ) : (
+          children
+        )}
       </main>
     </div>
   );

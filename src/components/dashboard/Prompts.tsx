@@ -1,4 +1,5 @@
 import { useViewOnly } from "@/lib/use-view-only";
+import { useWorkspaceServices } from "@/lib/use-workspace-services";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ const textFields: { key: TextField; label: string; rows: number }[] = [
 ];
 export function Prompts() {
   const viewOnly = useViewOnly();
+  const personaBuilderEnabled = useWorkspaceServices().personaBuilder;
   const queryClient = useQueryClient();
   const list = useQuery({ queryKey: ["prompts"], queryFn: () => listPrompts() });
   const prompts: AgentPrompt[] = list.data?.prompts ?? [];
@@ -37,7 +39,7 @@ export function Prompts() {
   if (list.isError) return <p className="py-16 text-center text-sm text-destructive">Couldn't load your personas. Try again in a moment.</p>;
   if (!list.data?.client) return <p className="py-16 text-center text-sm text-muted-foreground">Your account isn't linked to a workspace yet.</p>;
   return <div className="space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-sm text-muted-foreground">Your conversation studio</p><h1 className="text-3xl font-semibold sm:text-4xl">Prompts<span className="text-primary">.</span></h1></div><Button disabled={viewOnly} onClick={() => setAdding(true)}><Plus />Add persona</Button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-sm text-muted-foreground">Your conversation studio</p><h1 className="text-3xl font-semibold sm:text-4xl">Prompts<span className="text-primary">.</span></h1></div><Button disabled={viewOnly || !personaBuilderEnabled} title={personaBuilderEnabled ? undefined : "The persona builder isn't enabled for your workspace."} onClick={() => setAdding(true)}><Plus />Add persona</Button></header>
     <div className="flex flex-wrap gap-x-8 gap-y-3 border-y border-border py-4 text-sm"><span className="flex items-center gap-2"><MessageSquareText className="h-4 w-4 text-primary" /><strong>{prompts.length}</strong> voice personas</span><span className="flex items-center gap-2"><Check className="h-4 w-4 text-tint-3" /><strong>{prompts.filter(p => p.content.active).length}</strong> marked active</span><span className="ml-auto text-xs text-muted-foreground">Saved to your workspace · a campaign speaks the latest saved revision when it is started</span></div>
     {notice && <p role="status" className="border-l-2 border-primary bg-primary/5 px-4 py-3 text-sm text-primary">{notice}</p>}
     <div className="grid min-w-0 grid-cols-1 gap-7 xl:grid-cols-[240px_minmax(0,1fr)]">

@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { currentWorkspaceClient, type WorkspaceClient } from "@/lib/workspace.functions";
+import { assertServiceEnabled, isServiceEnabled } from "@/lib/tenant-services.server";
 import {
   PAGE_SIZE,
   durationBounds,
@@ -25,6 +26,8 @@ export const callFilterSchema = z.object({
   range: z.enum(["All", "Today", "7", "30"]).default("All"),
   campaignId: z.union([z.literal("All"), z.string().uuid()]).default("All"),
   dialled: z.string().max(20).default("All"),
+  /** Set only by the Missed Callbacks page, so the server can apply that service's switch to it. */
+  view: z.enum(["calls", "missedCallbacks"]).default("calls"),
   /** Optional custom window (ISO timestamps, inclusive); narrows the preset range. */
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
@@ -256,15 +259,25 @@ export async function getCallTranscriptFor(
   };
 }
 
+function isMissedCallbackView(filter: { view: string }) {
+  return filter.view === "missedCallbacks";
+}
+
 export const listCalls = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(callListSchema)
-  .handler(({ context, data }) => listCallsFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    if (isMissedCallbackView(data)) await assertServiceEnabled(db, context.userId, "missedCallbacks");
+    return listCallsFor(db, context.userId, data);
+  });
 
 export const exportCalls = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(callFilterSchema)
-  .handler(({ context, data }) => exportCallsFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    if (isMissedCallbackView(data)) await assertServiceEnabled(db, context.userId, "missedCallbacks");
+    return exportCallsFor(db, context.userId, data);
+  });
 
 export const getCallTranscript = createServerFn({ method: "GET" })
   .middleware([requireAuth])
@@ -291,4 +304,9 @@ export async function getCallRecordingFor(database: PrismaClient, userId: string
 export const getCallRecording = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ callId: z.string().uuid() }))
-  .handler(({ context, data }) => getCallRecordingFor(db, context.userId, data.callId));
+  .handler(async ({ context, data }) => {
+    if (!(await isServiceEnabled(db, context.userId, "recording"))) {
+      return new Response(null, { status: 404 });
+    }
+    return getCallRecordingFor(db, context.userId, data.callId);
+  });

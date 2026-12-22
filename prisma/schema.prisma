@@ -112,6 +112,10 @@ model Client {
   name          String
   status        String   @default("active")
   creditBalance Int      @default(0) @map("credit_balance")
+  // Super Admin's per-tenant service switches ({ inbound: false, ... }); see src/lib/tenant-services.ts.
+  // Null, or a key that is absent, means that service is enabled — so every tenant that existed before
+  // this column keeps everything.
+  services      Json?    @map("services")
   createdBy     String?  @map("created_by") @db.Uuid
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 

@@ -24,6 +24,7 @@ const callbackFilters = {
   outcome: CALLBACK_OUTCOME,
   duration: "All",
   campaignId: "All",
+  view: "missedCallbacks",
 } as const;
 
 /** Contacts whose conversation ended with a request to be called back, from inbound calls and campaigns alike. */
