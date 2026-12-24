@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db.server";
 import { createTenant, deleteTenants, type Tenant } from "@/test/tenant-fixtures";
 import { getTenantServicesFor, setTenantServicesFor } from "@/lib/tenant-services.functions";
-import { assertServiceEnabled } from "@/lib/tenant-services.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { cancelEngineJob } from "@/lib/voice-engine/client";
 import { tenantServiceKeys, type TenantServices } from "@/lib/tenant-services";
 
@@ -32,7 +32,7 @@ describe("tenant services", () => {
   it("has every service on for a tenant that never had them set", async () => {
     const t = await newTenant();
     expect(await getTenantServicesFor(db, t.clientId)).toEqual(allOn);
-    await expect(assertServiceEnabled(db, t.userId, "recording")).resolves.toBeUndefined();
+    await expect(assertPermission(db, t.userId, "calls.recordings")).resolves.toBeUndefined();
   });
 
   it("refuses a switched-off service for that tenant only", async () => {
@@ -43,11 +43,11 @@ describe("tenant services", () => {
       services: { ...allOn, personaBuilder: false },
     });
     expect(result.ok).toBe(true);
-    await expect(assertServiceEnabled(db, off.userId, "personaBuilder")).rejects.toThrow(
+    await expect(assertPermission(db, off.userId, "prompts.create")).rejects.toThrow(
       /isn't enabled for your workspace/,
     );
-    await expect(assertServiceEnabled(db, off.userId, "inbound")).resolves.toBeUndefined();
-    await expect(assertServiceEnabled(db, on.userId, "personaBuilder")).resolves.toBeUndefined();
+    await expect(assertPermission(db, off.userId, "inbound.manage")).resolves.toBeUndefined();
+    await expect(assertPermission(db, on.userId, "prompts.create")).resolves.toBeUndefined();
   });
 
   it("pauses active campaigns when outbound is turned off, and reports an engine failure", async () => {
@@ -67,7 +67,7 @@ describe("tenant services", () => {
     expect(failed.campaignFailures).toHaveLength(1);
     expect((await db.campaign.findUnique({ where: { id: campaign.id } }))?.status).toBe("Active");
     // The switch is enforced even though the engine step failed.
-    await expect(assertServiceEnabled(db, t.userId, "outbound")).rejects.toThrow();
+    await expect(assertPermission(db, t.userId, "campaigns.manage")).rejects.toThrow();
 
     // Saving the same switches again retries only what failed.
     vi.mocked(cancelEngineJob).mockResolvedValue({ status: "cancelled" });

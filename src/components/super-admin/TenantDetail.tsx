@@ -41,6 +41,7 @@ import {
 import { TenantMembers } from "@/components/super-admin/TenantMembers";
 import { VoiceProviderSettings } from "@/components/super-admin/VoiceProviderSettings";
 import { TenantServices } from "@/components/super-admin/TenantServices";
+import { TenantPermissions } from "@/components/super-admin/TenantPermissions";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
@@ -310,6 +311,17 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
         </p>
         <div className="mt-4">
           <TenantServices clientId={tenantId} />
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+        <h2 className="font-semibold text-foreground">Permissions</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          What this tenant's admins and users can each see and do, within the services above. Pages
+          they can't see leave their menu, and the server refuses anything switched off.
+        </p>
+        <div className="mt-4">
+          <TenantPermissions clientId={tenantId} />
         </div>
       </section>
 

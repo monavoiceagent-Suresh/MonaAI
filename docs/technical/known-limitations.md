@@ -72,19 +72,13 @@
 
 ### 5. Role-Based Access Control (RBAC)
 
-**Status:** All workspace members have equal permissions.
+**Status:** Implemented for two fixed roles, admin and user, with permissions the Super Admin sets per tenant (see [security.md](./security.md)).
 
 **What's Missing:**
-- No "Admin" vs. "Member" roles
-- No "Read-only" viewer access
-- No feature-specific permissions (e.g., can edit prompts but not see calls)
+- No custom roles beyond admin and user, and no per-person exceptions
+- No plans: services and permissions are set tenant by tenant
+- Tenant admins can't manage their own users; only the Super Admin can
 - No audit log of who changed what
-
-**Impact:** All users can delete campaigns, edit personas, access all calls.
-
-**Risk:** Low if team trust is high; high if users malicious.
-
-**Mitigation:** Keep small, trusted teams; no sensitive data in prompts.
 
 ---
 
@@ -391,7 +385,7 @@ These are not commitments; just areas that could be improved:
 
 1. Add payment integration (Stripe, Razorpay, or billing provider)
 2. Build analytics dashboards (calls/day trends, outcome distribution, per-persona stats)
-3. Implement RBAC (owner/member/viewer roles)
+3. Add subscription plans that set a tenant's services and role permissions together
 4. Add job queue (Redis + Celery) for resilient async tasks
 5. Move prompt templates to database for non-engineer prompt engineering
 6. Support multiple Exotel accounts per workspace

@@ -19,7 +19,7 @@ import {
   listTenantMembersFor,
   removeTenantMemberFor,
 } from "@/lib/super-admin-members.functions";
-import { isViewOnlyUser } from "@/lib/sessions";
+import { permissionsOf } from "@/lib/role-permissions.server";
 
 const SUPER_ADMIN_ID = randomUUID();
 const clientIds: string[] = [];
@@ -300,7 +300,7 @@ describe("deleteTenantPermanentlyFor", () => {
 });
 
 describe("tenant members", () => {
-  it("adds a view-only user, refuses to remove the last admin, and removes the user", async () => {
+  it("adds a user who can't change anything by default, refuses to remove the last admin, and removes the user", async () => {
     const created = await createTenantFor(db, SUPER_ADMIN_ID, {
       businessName: "Members Co",
       adminFullName: "First Admin",
@@ -315,8 +315,8 @@ describe("tenant members", () => {
     });
     expect(added.ok).toBe(true);
     const [admin, viewer] = await listTenantMembersFor(db, created.clientId);
-    expect(await isViewOnlyUser(db, viewer!.userId)).toBe(true);
-    expect(await isViewOnlyUser(db, admin!.userId)).toBe(false);
+    expect((await permissionsOf(db, viewer!.userId))["campaigns.manage"]).toBe(false);
+    expect((await permissionsOf(db, admin!.userId))["campaigns.manage"]).toBe(true);
     const target = { clientId: created.clientId };
     expect(
       (await removeTenantMemberFor(db, SUPER_ADMIN_ID, { ...target, userId: admin!.userId })).ok,

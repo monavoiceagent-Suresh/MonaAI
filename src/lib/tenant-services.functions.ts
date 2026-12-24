@@ -1,14 +1,15 @@
 // Per-tenant service switches. The Super Admin sets them (requireSuperAdmin); a tenant only ever reads its
-// own (requireAuth). Enforcement lives next to each service's server functions via assertServiceEnabled.
+// own (requireAuth). Enforcement is part of assertPermission (role-permissions.server.ts).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PrismaClient } from "@prisma/client";
 
 import { requireAuth, requireSuperAdmin } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { stopCampaignDispatch } from "@/lib/campaigns.functions";
 import { setInboundNumbersSuspendedForClient } from "@/lib/inbound.functions";
-import { assertServiceEnabled, getServicesForClient } from "@/lib/tenant-services.server";
+import { getServicesForClient } from "@/lib/tenant-services.server";
 import {
   resolveTenantServices,
   tenantServiceKeys,
@@ -136,7 +137,7 @@ export const setTenantServices = createServerFn({ method: "POST" })
 export const authorizeLeadExport = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    await assertServiceEnabled(db, context.userId, "leadExport");
+    await assertPermission(db, context.userId, "campaigns.export");
     return { ok: true as const };
   });
 

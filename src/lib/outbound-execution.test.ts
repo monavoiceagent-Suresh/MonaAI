@@ -8,7 +8,7 @@ import { campaignStartInstant } from "./campaign-setup";
 import { campaignFromRow } from "./campaigns.adapter";
 
 vi.mock("./db.server", () => ({ db: {} }));
-vi.mock("./auth.server", () => ({ requireAuth: {}, requireEditor: {}, requireSuperAdmin: {} }));
+vi.mock("./auth.server", () => ({ requireAuth: {}, requireSuperAdmin: {} }));
 vi.mock("./workspace.functions", () => ({ currentWorkspaceClient: vi.fn() }));
 vi.mock("./voice-engine/client", async () => ({
   ...(await vi.importActual<typeof import("./voice-engine/client")>("./voice-engine/client")),

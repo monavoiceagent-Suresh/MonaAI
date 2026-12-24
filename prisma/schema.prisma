@@ -113,9 +113,12 @@ model Client {
   status        String   @default("active")
   creditBalance Int      @default(0) @map("credit_balance")
   // Super Admin's per-tenant service switches ({ inbound: false, ... }); see src/lib/tenant-services.ts.
-  // Null, or a key that is absent, means that service is enabled — so every tenant that existed before
+  // Null, or a key that is absent, means that service is enabled ï¿½ so every tenant that existed before
   // this column keeps everything.
   services      Json?    @map("services")
+  // What this tenant's admins and users can do ({ admin: {...}, user: {...} }); see src/lib/role-permissions.ts.
+  // Null, or a key that is absent, means that role's default.
+  rolePermissions Json?  @map("role_permissions")
   createdBy     String?  @map("created_by") @db.Uuid
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
@@ -139,7 +142,7 @@ model ClientMember {
   id           String   @id @default(uuid()) @db.Uuid
   clientId     String   @map("client_id") @db.Uuid
   userId       String   @map("user_id") @db.Uuid
-  // "owner" = admin, full access; "viewer" = view only (see requireEditor).
+  // "owner" = admin, "viewer" = user. What each can do is Client.rolePermissions (src/lib/role-permissions.ts).
   role         String   @default("member")
   invitedEmail String   @default("") @map("invited_email")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

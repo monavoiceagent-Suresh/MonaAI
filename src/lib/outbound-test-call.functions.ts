@@ -4,10 +4,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
-import { assertServiceEnabled } from "@/lib/tenant-services.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { engineOutcomeRulesForClient } from "@/lib/call-outcome-settings.functions";
 import { engineErrorReason, placeTestCall } from "@/lib/voice-engine/client";
 import { personaSnapshot, workflowForPurpose } from "@/lib/voice-engine/persona";
@@ -163,9 +163,9 @@ export async function placeTestOutboundCall(
 }
 
 export const testOutboundCall = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(inputSchema)
   .handler(async ({ context, data }) => {
-    await assertServiceEnabled(db, context.userId, "outbound");
+    await assertPermission(db, context.userId, "campaigns.testCall");
     return placeTestOutboundCall(db, context.userId, data);
   });

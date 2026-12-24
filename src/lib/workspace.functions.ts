@@ -4,7 +4,7 @@ import type { PrismaClient } from "@prisma/client";
 
 import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
-import { isViewOnlyUser } from "@/lib/sessions";
+import { permissionsOf } from "@/lib/role-permissions.server";
 import { bucketCalls, rangeStart, summarizeCalls, type Range } from "@/lib/workspace-metrics";
 
 const rangeSchema = z.enum(["today", "7d", "30d"]);
@@ -191,9 +191,15 @@ export const getWorkspaceCredits = createServerFn({ method: "GET" })
 export const getWorkspaceOverview = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(rangeSchema)
-  .handler(({ context, data }) => getWorkspaceOverviewFor(db, context.userId, data));
-
-/** For hiding editing controls; the server refuses the changes regardless (requireEditor). */
-export const getViewOnly = createServerFn({ method: "GET" })
-  .middleware([requireAuth])
-  .handler(({ context }) => isViewOnlyUser(db, context.userId));
+  .handler(async ({ context, data }) => {
+    const [overview, can] = await Promise.all([
+      getWorkspaceOverviewFor(db, context.userId, data),
+      permissionsOf(db, context.userId),
+    ]);
+    // The totals are open to everyone in the workspace; the campaign and contact details are not.
+    return {
+      ...overview,
+      callbacks: can["callbacks.view"] ? overview.callbacks : [],
+      campaignPerformance: can["campaigns.view"] ? overview.campaignPerformance : [],
+    };
+  });

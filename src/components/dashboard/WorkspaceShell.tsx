@@ -1,4 +1,4 @@
-import { useViewOnly } from "@/lib/use-view-only";
+import { usePermissions } from "@/lib/use-permissions";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -22,6 +22,7 @@ import { getWorkspaceCredits } from "@/lib/workspace.functions";
 import { MobileNav } from "@/components/MobileNav";
 import { useWorkspaceServices } from "@/lib/use-workspace-services";
 import { servicePageLabels, tenantServiceInfo } from "@/lib/tenant-services";
+import { pagePermissions, permissionInfo, permissionKeys } from "@/lib/role-permissions";
 
 const menu = [
   { label: "Dashboard", icon: LayoutGrid },
@@ -44,14 +45,18 @@ export function WorkspaceShell({ active, children }: { active: string; children:
   const queryClient = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
   const { status, user } = useAuthSession();
-  const viewOnly = useViewOnly();
+  const can = usePermissions();
+  const viewOnly = !permissionKeys.some((key) => permissionInfo[key].changes && can[key]);
   const services = useWorkspaceServices();
   const visibleMenu = menu.filter((m) => {
     const service = servicePageLabels[m.label];
-    return !service || services[service];
+    const permission = pagePermissions[m.label];
+    return (!service || services[service]) && (!permission || can[permission]);
   });
   const pageService = servicePageLabels[active];
   const pageBlocked = pageService !== undefined && !services[pageService];
+  const pagePermission = pagePermissions[active];
+  const pageForbidden = pagePermission !== undefined && !can[pagePermission];
   useEffect(() => {
     if (status === "signed-out") void navigate({ to: "/login", replace: true });
   }, [status, navigate]);
@@ -205,6 +210,13 @@ export function WorkspaceShell({ active, children }: { active: string; children:
             <h1 className="text-2xl font-semibold">{tenantServiceInfo[pageService].label} isn't enabled</h1>
             <p className="mt-3 text-sm text-muted-foreground">
               This service isn't part of your workspace. Contact your administrator to have it turned on.
+            </p>
+          </div>
+        ) : pageForbidden ? (
+          <div className="mx-auto max-w-lg py-24 text-center">
+            <h1 className="text-2xl font-semibold">You don't have access to {active}</h1>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Your role in this workspace doesn't include this page. Contact your administrator if you need it.
             </p>
           </div>
         ) : (

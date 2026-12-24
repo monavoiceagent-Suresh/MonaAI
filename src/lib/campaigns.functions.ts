@@ -2,11 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Campaign as CampaignRow, PrismaClient } from "@prisma/client";
 
-import { requireAuth, requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
-import { assertServiceEnabled } from "@/lib/tenant-services.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { engineOutcomeRulesForClient } from "@/lib/call-outcome-settings.functions";
 import { engineProviderConfigForPersona } from "@/lib/voice-provider-settings.functions";
 import { allowedVoiceModel, campaignStatuses, type CampaignStatus } from "@/lib/campaigns";
@@ -648,13 +648,16 @@ export async function haltOtherActiveCampaignsOnCreditDepletion(
 
 export const listCampaigns = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .handler(({ context }) => listCampaignsFor(db, context.userId));
+  .handler(async ({ context }) => {
+    await assertPermission(db, context.userId, "campaigns.view");
+    return listCampaignsFor(db, context.userId);
+  });
 
 export const createCampaign = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(createCampaignSchema)
   .handler(async ({ context, data }) => {
-    await assertServiceEnabled(db, context.userId, "outbound");
+    await assertPermission(db, context.userId, "campaigns.manage");
     // Persist campaign + imported leads together, then register work with the existing engine
     // before answering the browser. No client-side timer or second request is needed to arm it.
     const campaign = await createCampaignFor(db, context.userId, data);
@@ -677,11 +680,13 @@ export const createCampaign = createServerFn({ method: "POST" })
   });
 
 export const updateCampaignStatus = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(z.object({ campaignId: z.string().uuid(), nextStatus: statusSchema }))
   .handler(async ({ context, data }) => {
     // Pausing/completing stays allowed; only putting a campaign (back) to work needs the service.
-    if (data.nextStatus === "Active") await assertServiceEnabled(db, context.userId, "outbound");
+    await assertPermission(db, context.userId, "campaigns.manage", {
+      evenIfServiceOff: data.nextStatus !== "Active",
+    });
     if (data.nextStatus === "Paused" || data.nextStatus === "Completed") {
       const client = await currentWorkspaceClient(db, context.userId);
       if (client)
@@ -691,15 +696,18 @@ export const updateCampaignStatus = createServerFn({ method: "POST" })
   });
 
 export const updateCampaignDetails = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(updateCampaignDetailsSchema)
-  .handler(({ context, data }) => updateCampaignDetailsFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "campaigns.manage");
+    return updateCampaignDetailsFor(db, context.userId, data);
+  });
 
 export const startCampaignDispatch = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(z.object({ campaignId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    await assertServiceEnabled(db, context.userId, "outbound");
+    await assertPermission(db, context.userId, "campaigns.manage");
     const client = await currentWorkspaceClient(db, context.userId);
     if (!client) throw new Error("Your account isn't linked to a workspace yet.");
     const baseUrl = process.env["APP_BASE_URL"]?.replace(/\/+$/, "");

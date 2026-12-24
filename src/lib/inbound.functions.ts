@@ -3,12 +3,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
-import { requireAuth, requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { phoneProblem } from "@/lib/inbound-numbers";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
-import { assertServiceEnabled } from "@/lib/tenant-services.server";
+import { assertPermission, permissionsOf } from "@/lib/role-permissions.server";
 import { personaSnapshot } from "@/lib/voice-engine/persona";
 import { engineProviderConfigForPersona } from "@/lib/voice-provider-settings.functions";
 import {
@@ -661,23 +661,32 @@ async function setInboundNumbersSuspendedLocked(
 
 export const listUnroutedNumbers = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .handler(({ context }) => listUnroutedNumbersFor(db, context.userId));
+  .handler(async ({ context }) => {
+    // A hint for whoever can add the number, polled in the background: nothing to show rather than an error.
+    if (!(await permissionsOf(db, context.userId))["inbound.manage"]) {
+      return { numbers: [], unavailable: false };
+    }
+    return listUnroutedNumbersFor(db, context.userId);
+  });
 
 export const listInboundNumbers = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .handler(({ context }) => listInboundNumbersFor(db, context.userId));
+  .handler(async ({ context }) => {
+    await assertPermission(db, context.userId, "inbound.view");
+    return listInboundNumbersFor(db, context.userId);
+  });
 
 export const saveInboundNumber = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(inboundNumberSchema)
   .handler(async ({ context, data }) => {
-    await assertServiceEnabled(db, context.userId, "inbound");
+    await assertPermission(db, context.userId, "inbound.manage");
     const saved = await saveInboundNumberFor(db, context.userId, data);
     return { numberId: saved.id };
   });
 
 export const publishInboundNumber = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(
     z.object({
       numberId: z.string().uuid(),
@@ -685,15 +694,15 @@ export const publishInboundNumber = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await assertServiceEnabled(db, context.userId, "inbound");
+    await assertPermission(db, context.userId, "inbound.manage");
     return publishInboundNumberFor(db, context.userId, data);
   });
 
 export const refreshInboundNumber = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(z.object({ numberId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    await assertServiceEnabled(db, context.userId, "inbound");
+    await assertPermission(db, context.userId, "inbound.manage");
     return refreshInboundNumberFor(db, context.userId, data);
   });
 

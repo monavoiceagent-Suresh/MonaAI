@@ -153,17 +153,14 @@ async function listCallsFor(db, userId, filter) {
 
 ### Role-Based Access Control (RBAC)
 
-**Current State:** Not implemented. All users in a workspace have equal permissions.
+Each tenant has two roles: **admin** (`client_members.role` = `owner`, or the legacy `member`) and **user** (`viewer`). The Super Admin sets what each role can see and do, per tenant, under **Tenants > (tenant) > Permissions**.
 
-**Model (if RBAC were needed):**
-```sql
-client_members.role IN ('owner', 'member', 'viewer')
--- owner: full access
--- member: read/write campaigns, prompts, calls
--- viewer: read-only access
-```
+- **Catalogue:** `src/lib/role-permissions.ts` lists every permission, its group, the permission it requires and the tenant service it belongs to.
+- **Storage:** `clients.role_permissions` (JSONB). Null, or a missing key, means the role's default: admins can do everything, users can see everything and change nothing.
+- **Services come first:** a permission whose tenant service is off (`clients.services`) is off for every role.
+- **Enforcement:** tenant server functions call `assertPermission` (`src/lib/role-permissions.server.ts`), which reads the database on every request, so a change applies to the next one. Hiding a page or button in the dashboard is only a convenience. `role-permissions.test.ts` fails if a tenant server function has no check.
 
-**Gap:** Role check not on any server function
+**Gap:** permission changes are written to the server log only; there is no audit table.
 
 ---
 
@@ -344,7 +341,7 @@ const inputSchema = z.object({
 
 ## Known Security Gaps
 
-1. **No RBAC:** All workspace users have equal permissions
+1. **No audit table for permission changes:** they are written to the server log only
 2. **Phone number scoping:** Inbound routes not per-workspace
 3. **No API rate limiting:** Potential DoS via high-frequency calls
 4. **Webhook replay protection:** Idempotency based on eventId; no nonce/timestamp

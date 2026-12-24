@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PrismaClient } from "@prisma/client";
 
-import { requireAuth, requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
 
 export async function listLeadsFor(database: PrismaClient, userId: string, campaignId: string) {
@@ -60,9 +61,15 @@ export async function importLeadsFor(
 export const listLeads = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(z.object({ campaignId: z.string().uuid() }))
-  .handler(({ context, data }) => listLeadsFor(db, context.userId, data.campaignId));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "campaigns.view");
+    return listLeadsFor(db, context.userId, data.campaignId);
+  });
 
 export const importLeads = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(importLeadsSchema)
-  .handler(({ context, data }) => importLeadsFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "campaigns.leads");
+    return importLeadsFor(db, context.userId, data);
+  });

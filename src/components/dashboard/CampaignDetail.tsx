@@ -1,6 +1,5 @@
 import { toast } from "sonner";
-import { useViewOnly } from "@/lib/use-view-only";
-import { useWorkspaceServices } from "@/lib/use-workspace-services";
+import { usePermissions } from "@/lib/use-permissions";
 import { authorizeLeadExport } from "@/lib/tenant-services.functions";
 import { CardTable } from "@/components/CardTable";
 import { useRef, useState } from "react";
@@ -76,8 +75,7 @@ export function CampaignDetail({
   onEdit: () => void;
   onUpdate: (c: Campaign) => void;
 }) {
-  const viewOnly = useViewOnly();
-  const leadExportEnabled = useWorkspaceServices().leadExport;
+  const can = usePermissions();
   const [tab, setTab] = useState("results");
   const [search, setSearch] = useState("");
   const [queue, setQueue] = useState("All");
@@ -138,17 +136,21 @@ export function CampaignDetail({
             })}
           </p>
         </div>
-        <fieldset disabled={viewOnly} className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={onEdit}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={!can["campaigns.manage"]} onClick={onEdit}>
             <Pencil />
             Edit
           </Button>
-          <Button variant="outline" onClick={() => setTest(true)}>
+          <Button
+            variant="outline"
+            disabled={!can["campaigns.testCall"]}
+            onClick={() => setTest(true)}
+          >
             <Phone />
             Test call
           </Button>
           <Button
-            disabled={c.status === "Completed" || c.leads === 0}
+            disabled={!can["campaigns.manage"] || c.status === "Completed" || c.leads === 0}
             onClick={() => {
               onUpdate({ ...c, status: c.status === "Active" ? "Paused" : "Active" });
               setNotice(
@@ -161,7 +163,7 @@ export function CampaignDetail({
             {c.status === "Active" ? <Pause /> : <Play />}
             {c.status === "Active" ? "Pause" : c.status === "Scheduled" ? "Start" : "Resume"}
           </Button>
-        </fieldset>
+        </div>
       </header>
       <div className="grid grid-cols-2 gap-4 border-y border-border py-6 xl:grid-cols-4">
         {[
@@ -199,11 +201,15 @@ export function CampaignDetail({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-muted-foreground">Saved to your workspace</span>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={viewOnly} onClick={() => fileRef.current?.click()}>
+          <Button
+            variant="outline"
+            disabled={!can["campaigns.leads"]}
+            onClick={() => fileRef.current?.click()}
+          >
             <Upload />
             Upload leads
           </Button>
-          {leadExportEnabled && (
+          {can["campaigns.export"] && (
             <Button variant="outline" onClick={() => void report().catch((e) => toast.error(e instanceof Error ? e.message : "Export failed."))}>
               <Download />
               Report

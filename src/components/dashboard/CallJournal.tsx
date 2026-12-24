@@ -43,7 +43,7 @@ import {
 } from "@/lib/call-records";
 import { exportCalls, getCallRecording, getCallTranscript, listCalls } from "@/lib/calls.functions";
 import { AudioAction } from "./AudioAction";
-import { useWorkspaceServices } from "@/lib/use-workspace-services";
+import { usePermissions } from "@/lib/use-permissions";
 
 type Direction = "inbound" | "outbound";
 
@@ -131,7 +131,7 @@ function Transcript({ call }: { call: CallRecordView }) {
 }
 
 function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: () => void }) {
-  const recordingEnabled = useWorkspaceServices().recording;
+  const can = usePermissions();
   return (
     <Dialog open={call !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
@@ -181,18 +181,24 @@ function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: 
                   </dl>
                 </div>
               )}
-              <div className="border-t border-border pt-4">
-                <h3 className="mb-2 font-medium">Transcript</h3>
-                <Transcript call={call} />
-                {recordingEnabled && (
-                  <AudioAction
-                    key={call.id}
-                    label="Play recording"
-                    unavailable="Recording unavailable. Try again later."
-                    load={() => getCallRecording({ data: { callId: call.id } })}
-                  />
-                )}
-              </div>
+              {(can["calls.transcripts"] || can["calls.recordings"]) && (
+                <div className="border-t border-border pt-4">
+                  {can["calls.transcripts"] && (
+                    <>
+                      <h3 className="mb-2 font-medium">Transcript</h3>
+                      <Transcript call={call} />
+                    </>
+                  )}
+                  {can["calls.recordings"] && (
+                    <AudioAction
+                      key={call.id}
+                      label="Play recording"
+                      unavailable="Recording unavailable. Try again later."
+                      load={() => getCallRecording({ data: { callId: call.id } })}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}
@@ -202,6 +208,7 @@ function CallDetails({ call, onClose }: { call: CallRecordView | null; onClose: 
 }
 
 export function CallJournal({ direction }: { direction: Direction }) {
+  const can = usePermissions();
   const inbound = direction === "inbound";
   const [filters, setFilters] = useState<Filters>(initialFilters);
   const [search, setSearch] = useState("");
@@ -315,10 +322,12 @@ export function CallJournal({ direction }: { direction: Direction }) {
             options={dateOptions}
             className="w-40"
           />
-          <Button variant="outline" disabled={exporting || !data?.total} onClick={runExport}>
-            <Download />
-            {exporting ? "Preparing…" : "Export"}
-          </Button>
+          {can["calls.export"] && (
+            <Button variant="outline" disabled={exporting || !data?.total} onClick={runExport}>
+              <Download />
+              {exporting ? "Preparing…" : "Export"}
+            </Button>
+          )}
         </div>
       </header>
       {exportError && (
