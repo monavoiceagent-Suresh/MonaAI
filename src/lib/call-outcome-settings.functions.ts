@@ -4,8 +4,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PrismaClient } from "@prisma/client";
 
-import { requireAuth, requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
 import {
   defaultOutcomeRules,
@@ -126,9 +127,15 @@ export async function engineOutcomeRulesForClient(
 
 export const getCallOutcomeSettings = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .handler(({ context }) => getCallOutcomeSettingsFor(db, context.userId));
+  .handler(async ({ context }) => {
+    await assertPermission(db, context.userId, "outcomes.view");
+    return getCallOutcomeSettingsFor(db, context.userId);
+  });
 
 export const saveCallOutcomeSettings = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(saveSchema)
-  .handler(({ context, data }) => saveCallOutcomeSettingsFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "outcomes.manage");
+    return saveCallOutcomeSettingsFor(db, context.userId, data);
+  });

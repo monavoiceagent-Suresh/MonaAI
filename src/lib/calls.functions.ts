@@ -5,7 +5,8 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { currentWorkspaceClient, type WorkspaceClient } from "@/lib/workspace.functions";
-import { assertServiceEnabled, isServiceEnabled } from "@/lib/tenant-services.server";
+import { assertPermission, permissionsOf } from "@/lib/role-permissions.server";
+import { CALLBACK_OUTCOME } from "@/lib/outcomes";
 import {
   PAGE_SIZE,
   durationBounds,
@@ -26,7 +27,7 @@ export const callFilterSchema = z.object({
   range: z.enum(["All", "Today", "7", "30"]).default("All"),
   campaignId: z.union([z.literal("All"), z.string().uuid()]).default("All"),
   dialled: z.string().max(20).default("All"),
-  /** Set only by the Missed Callbacks page, so the server can apply that service's switch to it. */
+  /** Set only by the Missed Callbacks page, which has its own permission and shows callback requests only. */
   view: z.enum(["calls", "missedCallbacks"]).default("calls"),
   /** Optional custom window (ISO timestamps, inclusive); narrows the preset range. */
   from: z.string().datetime().optional(),
@@ -259,30 +260,42 @@ export async function getCallTranscriptFor(
   };
 }
 
-function isMissedCallbackView(filter: { view: string }) {
-  return filter.view === "missedCallbacks";
+/** Checks the permission for the page asking. The callbacks page's permission never reaches other calls. */
+export async function authorizeCallFilter<T extends CallFilter>(
+  database: PrismaClient,
+  userId: string,
+  filter: T,
+): Promise<T> {
+  if (filter.view !== "missedCallbacks") {
+    await assertPermission(database, userId, "calls.view");
+    return filter;
+  }
+  await assertPermission(database, userId, "callbacks.view");
+  return { ...filter, outcome: CALLBACK_OUTCOME };
 }
 
 export const listCalls = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(callListSchema)
   .handler(async ({ context, data }) => {
-    if (isMissedCallbackView(data)) await assertServiceEnabled(db, context.userId, "missedCallbacks");
-    return listCallsFor(db, context.userId, data);
+    return listCallsFor(db, context.userId, await authorizeCallFilter(db, context.userId, data));
   });
 
 export const exportCalls = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(callFilterSchema)
   .handler(async ({ context, data }) => {
-    if (isMissedCallbackView(data)) await assertServiceEnabled(db, context.userId, "missedCallbacks");
-    return exportCallsFor(db, context.userId, data);
+    await assertPermission(db, context.userId, "calls.export");
+    return exportCallsFor(db, context.userId, await authorizeCallFilter(db, context.userId, data));
   });
 
 export const getCallTranscript = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator(z.object({ callId: z.string().uuid() }))
-  .handler(({ context, data }) => getCallTranscriptFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "calls.transcripts");
+    return getCallTranscriptFor(db, context.userId, data);
+  });
 
 export async function getCallRecordingFor(database: PrismaClient, userId: string, callId: string) {
   const client = await currentWorkspaceClient(database, userId);
@@ -305,7 +318,7 @@ export const getCallRecording = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator(z.object({ callId: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    if (!(await isServiceEnabled(db, context.userId, "recording"))) {
+    if (!(await permissionsOf(db, context.userId))["calls.recordings"]) {
       return new Response(null, { status: 404 });
     }
     return getCallRecordingFor(db, context.userId, data.callId);

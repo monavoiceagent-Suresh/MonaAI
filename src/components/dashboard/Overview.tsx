@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getWorkspaceOverview } from "@/lib/workspace.functions";
 import { useAuthSession } from "@/lib/auth";
+import { usePermissions } from "@/lib/use-permissions";
 import { formatCallDate } from "@/lib/call-records";
 
 const RANGES = ["Today", "7 days", "30 days"] as const;
@@ -62,6 +63,7 @@ function Head({
 }
 
 export function Overview() {
+  const can = usePermissions();
   const [range, setRange] = useState<Range>("Today");
   const overview = useQuery({
     queryKey: ["workspace-overview", rangeParam[range]],
@@ -298,7 +300,7 @@ export function Overview() {
 
       {/* Campaigns + callbacks: real records from this workspace */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        {can["campaigns.view"] && (<Card>
           <Head
             icon={Megaphone}
             title="Campaign performance"
@@ -340,9 +342,9 @@ export function Overview() {
               })}
             </div>
           )}
-        </Card>
+        </Card>)}
 
-        <Card>
+        {can["callbacks.view"] && (<Card>
           <Head
             icon={CalendarClock}
             title="Callback requests"
@@ -378,7 +380,7 @@ export function Overview() {
               ))}
             </ol>
           )}
-        </Card>
+        </Card>)}
       </div>
     </div>
   );

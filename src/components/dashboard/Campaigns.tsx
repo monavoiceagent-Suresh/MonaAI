@@ -1,4 +1,4 @@
-import { useViewOnly } from "@/lib/use-view-only";
+import { usePermissions } from "@/lib/use-permissions";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ const LIVE_REFRESH_MS = 10_000;
 
 export function Campaigns() {
   const queryClient = useQueryClient();
-  const viewOnly = useViewOnly();
+  const can = usePermissions();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
@@ -186,7 +186,7 @@ export function Campaigns() {
                 Campaigns<span className="text-primary">.</span>
               </h1>
             </div>
-            {!viewOnly && (
+            {can["campaigns.manage"] && (
             <Button onClick={() => setForm("create")} className="h-10" disabled={noWorkspace}>
               <Plus />
               Create new campaign

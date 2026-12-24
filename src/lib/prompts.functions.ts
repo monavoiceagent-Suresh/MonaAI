@@ -7,11 +7,11 @@ import {
   type PrismaClient,
 } from "@prisma/client";
 
-import { requireAuth, requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { db } from "@/lib/db.server";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
-import { assertServiceEnabled } from "@/lib/tenant-services.server";
+import { assertPermission, permissionsOf } from "@/lib/role-permissions.server";
 import {
   newPromptContent,
   promptLanguages,
@@ -87,6 +87,16 @@ export async function listPromptsFor(database: PrismaClient, userId: string) {
     include: { versions: { orderBy: { version: "desc" } } },
   });
   return { client, prompts: rows.map(promptFromRow) };
+}
+
+/** For someone who can't see prompts but picks a persona for a campaign or number: its name, never its wording. */
+export function namesOnly(prompt: AgentPrompt): AgentPrompt {
+  const { name, personaKey, active, language, languages } = prompt.content;
+  return {
+    id: prompt.id,
+    content: { ...newPromptContent(name), greeting: "", personaKey, active, language, languages },
+    versions: [],
+  };
 }
 
 export async function deletePromptFor(
@@ -226,18 +236,29 @@ export async function savePromptVersionFor(
 
 export const listPrompts = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .handler(({ context }) => listPromptsFor(db, context.userId));
+  .handler(async ({ context }) => {
+    const list = await listPromptsFor(db, context.userId);
+    const canView = (await permissionsOf(db, context.userId))["prompts.view"];
+    return canView ? list : { ...list, prompts: list.prompts.map(namesOnly) };
+  });
 
 export const deletePrompt = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(z.object({ promptId: z.string().uuid() }))
-  .handler(({ context, data }) => deletePromptFor(db, context.userId, data));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "prompts.delete");
+    return deletePromptFor(db, context.userId, data);
+  });
 
 export const savePromptVersion = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(z.object({ promptId: z.string().uuid().nullable(), content: promptContentSchema }))
   .handler(async ({ context, data }) => {
     // A new persona (no promptId yet) is the persona builder; editing an existing one is not.
-    if (data.promptId === null) await assertServiceEnabled(db, context.userId, "personaBuilder");
+    await assertPermission(
+      db,
+      context.userId,
+      data.promptId === null ? "prompts.create" : "prompts.edit",
+    );
     return savePromptVersionFor(db, context.userId, data);
   });

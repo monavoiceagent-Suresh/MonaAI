@@ -1,4 +1,4 @@
-// Super Admin management of the people in one tenant: admins (full access) and view-only users.
+// Super Admin management of the people in one tenant: admins and users (see role-permissions.ts).
 // Like super-admin-tenants.functions.ts, every server function here uses requireSuperAdmin.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";

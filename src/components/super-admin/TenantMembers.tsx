@@ -13,7 +13,7 @@ import {
   type TenantMember,
 } from "@/lib/super-admin-members.functions";
 
-const roleLabel = (role: string) => (role === "viewer" ? "User (view only)" : "Admin");
+const roleLabel = (role: string) => (role === "viewer" ? "User" : "Admin");
 
 export function TenantMembers({ tenantId }: { tenantId: string }) {
   const queryClient = useQueryClient();
@@ -87,7 +87,7 @@ export function TenantMembers({ tenantId }: { tenantId: string }) {
     <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
       <h2 className="font-semibold text-foreground">Admins and users</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Admins can make changes. Users can only view.
+        What each role can see and do is set under Permissions below.
       </p>
 
       {members.isError ? (
@@ -159,7 +159,7 @@ export function TenantMembers({ tenantId }: { tenantId: string }) {
           value={role}
           onChange={(e) => setRole(e.target.value as MemberRole)}
         >
-          <option value="viewer">User (view only)</option>
+          <option value="viewer">User</option>
           <option value="owner">Admin</option>
         </select>
         <Button type="submit" disabled={busy}>

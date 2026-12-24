@@ -1,4 +1,4 @@
-import { useViewOnly } from "@/lib/use-view-only";
+import { usePermissions } from "@/lib/use-permissions";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -76,7 +76,7 @@ function PublishHistory({
   busy: boolean;
   onRollback: (publication: PublicationView) => void;
 }) {
-  const viewOnly = useViewOnly();
+  const can = usePermissions();
   const liveId = number.live?.id;
   return (
     <div className="space-y-2 border-t border-border pt-4">
@@ -107,7 +107,7 @@ function PublishHistory({
             </span>
           </span>
           {p.status === "synced" && p.id !== liveId && (
-            <Button variant="ghost" size="sm" disabled={viewOnly || busy} onClick={() => onRollback(p)}>
+            <Button variant="ghost" size="sm" disabled={!can["inbound.manage"] || busy} onClick={() => onRollback(p)}>
               <RotateCcw />
               Publish this again
             </Button>
@@ -127,7 +127,7 @@ function NumberCard({
   personas: string[][];
   onChanged: () => Promise<unknown>;
 }) {
-  const viewOnly = useViewOnly();
+  const can = usePermissions();
   const saved: Draft = {
     phone: number.phone,
     personaKey: number.personaKey,
@@ -269,7 +269,7 @@ function NumberCard({
         <p className="text-xs text-muted-foreground">
           Saving keeps a draft. Calls change only when you publish.
         </p>
-        <fieldset disabled={viewOnly} className="flex flex-wrap gap-2">
+        <fieldset disabled={!can["inbound.manage"]} className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             disabled={busy}
@@ -325,7 +325,7 @@ function AddNumber({
   onAdded: () => Promise<unknown>;
   initialPhone?: string;
 }) {
-  const viewOnly = useViewOnly();
+  const can = usePermissions();
   const [draft, setDraft] = useState<Draft>({
     phone: initialPhone,
     personaKey: "",
@@ -398,7 +398,7 @@ function AddNumber({
           {error}
         </p>
       )}
-      <Button type="submit" disabled={viewOnly || busy || !personas.length || phoneIssue !== null}>
+      <Button type="submit" disabled={!can["inbound.manage"] || busy || !personas.length || phoneIssue !== null}>
         <Plus />
         Add number
       </Button>
@@ -407,6 +407,7 @@ function AddNumber({
 }
 
 export function InboundNumbers() {
+  const can = usePermissions();
   const queryClient = useQueryClient();
   const numbers = useQuery({ queryKey: ["inbound-numbers"], queryFn: () => listInboundNumbers() });
   const prompts = useQuery({ queryKey: ["prompts"], queryFn: () => listPrompts() });
@@ -512,9 +513,11 @@ export function InboundNumbers() {
         />
       ))}
       <AddNumber key={prefill} initialPhone={prefill} personas={personas} onAdded={refresh} />
-      <div className="border-t border-border pt-7">
-        <CallJournal direction="inbound" />
-      </div>
+      {can["calls.view"] && (
+        <div className="border-t border-border pt-7">
+          <CallJournal direction="inbound" />
+        </div>
+      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { downloadCsv } from "@/lib/campaigns";
 import { formatCallDate, type CallRecordView, type DateRange } from "@/lib/call-records";
 import { CALLBACK_OUTCOME } from "@/lib/outcomes";
 import { exportCalls, listCalls } from "@/lib/calls.functions";
+import { usePermissions } from "@/lib/use-permissions";
 
 const callbackFilters = {
   direction: "all",
@@ -29,6 +30,7 @@ const callbackFilters = {
 
 /** Contacts whose conversation ended with a request to be called back, from inbound calls and campaigns alike. */
 export function MissedCallbacks() {
+  const can = usePermissions();
   const [range, setRange] = useState<DateRange>("All");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -108,10 +110,12 @@ export function MissedCallbacks() {
             recorded yet.
           </p>
         </div>
-        <Button variant="outline" disabled={!data?.total} onClick={download}>
-          <Download />
-          Download CSV
-        </Button>
+        {can["calls.export"] && (
+          <Button variant="outline" disabled={!data?.total} onClick={download}>
+            <Download />
+            Download CSV
+          </Button>
+        )}
       </header>
       {exportError && (
         <p role="alert" className="text-sm text-destructive">

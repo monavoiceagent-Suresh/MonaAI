@@ -5,10 +5,11 @@ import type { PrismaClient } from "@prisma/client";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireAuth, requireEditor } from "@/lib/auth.server";
+import { requireAuth } from "@/lib/auth.server";
 import { engineErrorReason, listEngineVoices, previewEngineVoice } from "@/lib/voice-engine/client";
 import type { EngineVoicesResult } from "@/lib/voice-engine/types";
 import { db } from "@/lib/db.server";
+import { assertPermission } from "@/lib/role-permissions.server";
 import { currentWorkspaceClient } from "@/lib/workspace.functions";
 import { getVoiceProviderSettingsForClient } from "@/lib/voice-provider-settings.functions";
 
@@ -78,6 +79,9 @@ export async function previewVoiceFor(
 }
 
 export const previewVoice = createServerFn({ method: "POST" })
-  .middleware([requireEditor])
+  .middleware([requireAuth])
   .validator(z.object({ voiceId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) }))
-  .handler(({ context, data }) => previewVoiceFor(db, context.userId, data.voiceId));
+  .handler(async ({ context, data }) => {
+    await assertPermission(db, context.userId, "campaigns.manage");
+    return previewVoiceFor(db, context.userId, data.voiceId);
+  });
