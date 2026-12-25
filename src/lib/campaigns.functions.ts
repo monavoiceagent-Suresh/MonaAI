@@ -113,6 +113,8 @@ const createCampaignSchema = z.object({
     .min(1)
     .max(5000)
     .optional(),
+  // The uploaded file's name, so the contacts can be viewed and deleted as one sheet.
+  sheetName: z.string().trim().min(1).max(200).optional(),
 });
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 
@@ -128,42 +130,49 @@ export async function createCampaignFor(
   }
   if (input.scheduledAt && new Date(input.scheduledAt) <= new Date())
     throw new Error("Choose a future start date and time.");
-  return database.campaign.create({
-    data: {
-      clientId: client.id,
-      name: input.name,
-      purpose: input.purpose,
-      status: "Scheduled",
-      personaKey: input.personaKey,
-      voice: input.voice,
-      voiceId: input.voiceId ?? "",
-      voiceModelId: input.voiceModelId ?? "",
-      voiceStability: input.voiceStability ?? null,
-      voiceSimilarityBoost: input.voiceSimilarityBoost ?? null,
-      voiceStyle: input.voiceStyle ?? null,
-      ambience: input.ambience,
-      callingStart: input.callingStart,
-      callingEnd: input.callingEnd,
-      maxTries: input.maxTries,
-      retryGapMinutes: input.retryGapMinutes,
-      callbackWindowDays: input.callbackWindowDays,
-      creditCap: input.creditCap,
-      scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
-      ...(input.rows?.length
-        ? {
-            leads: {
-              createMany: {
-                data: input.rows.map((row) => ({
-                  clientId: client.id,
-                  name: row.name || "—",
-                  phone: row.phone,
-                })),
-                skipDuplicates: true,
-              },
-            },
-          }
-        : {}),
-    },
+  return database.$transaction(async (tx) => {
+    const campaign = await tx.campaign.create({
+      data: {
+        clientId: client.id,
+        name: input.name,
+        purpose: input.purpose,
+        status: "Scheduled",
+        personaKey: input.personaKey,
+        voice: input.voice,
+        voiceId: input.voiceId ?? "",
+        voiceModelId: input.voiceModelId ?? "",
+        voiceStability: input.voiceStability ?? null,
+        voiceSimilarityBoost: input.voiceSimilarityBoost ?? null,
+        voiceStyle: input.voiceStyle ?? null,
+        ambience: input.ambience,
+        callingStart: input.callingStart,
+        callingEnd: input.callingEnd,
+        maxTries: input.maxTries,
+        retryGapMinutes: input.retryGapMinutes,
+        callbackWindowDays: input.callbackWindowDays,
+        creditCap: input.creditCap,
+        scheduledAt: input.scheduledAt ? new Date(input.scheduledAt) : null,
+      },
+    });
+    if (input.rows?.length) {
+      const sheet = input.sheetName
+        ? await tx.leadSheet.create({
+            data: { clientId: client.id, campaignId: campaign.id, fileName: input.sheetName },
+            select: { id: true },
+          })
+        : null;
+      await tx.lead.createMany({
+        data: input.rows.map((row) => ({
+          clientId: client.id,
+          campaignId: campaign.id,
+          sheetId: sheet?.id ?? null,
+          name: row.name || "—",
+          phone: row.phone,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    return campaign;
   });
 }
 

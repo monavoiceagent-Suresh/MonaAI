@@ -125,6 +125,7 @@ model Client {
   members        ClientMember[]
   campaigns      Campaign[]
   leads          Lead[]
+  leadSheets LeadSheet[]
   prompts        Prompt[]
   calls          Call[]
   creditLedger   CreditTransaction[]
@@ -227,6 +228,7 @@ model Campaign {
   client    Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
   callerIdPhoneNumber PhoneNumber? @relation(fields: [callerIdPhoneNumberId], references: [id], onDelete: SetNull)
   leads     Lead[]
+  leadSheets LeadSheet[]
   calls     Call[]
   voiceJobs VoiceEngineJob[]
   testVoiceJobs VoiceEngineJob[] @relation("JobTestCampaign")
@@ -245,16 +247,37 @@ model Lead {
   queueState String    @default("Queued") @map("queue_state")
   attempts   Int       @default(0)
   followUpAt DateTime? @map("follow_up_at") @db.Timestamptz(6)
+  // The uploaded file this contact came from; null for contacts typed in or added before sheets were recorded.
+  sheetId    String?   @map("sheet_id") @db.Uuid
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   client   Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
   campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sheet    LeadSheet? @relation(fields: [sheetId], references: [id], onDelete: Cascade)
   calls    Call[]
 
   @@unique([campaignId, phone])
   @@index([clientId])
+  @@index([sheetId])
   @@map("leads")
+}
+
+// One uploaded contact file. Deleting it deletes the contacts it added; their call history stays.
+model LeadSheet {
+  id         String   @id @default(uuid()) @db.Uuid
+  clientId   String   @map("client_id") @db.Uuid
+  campaignId String   @map("campaign_id") @db.Uuid
+  fileName   String   @map("file_name") @db.VarChar(200)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client   Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leads    Lead[]
+
+  @@index([campaignId])
+  @@index([clientId])
+  @@map("lead_sheets")
 }
 
 model Prompt {

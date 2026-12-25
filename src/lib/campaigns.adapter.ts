@@ -78,10 +78,12 @@ export function leadFromRow(
   row: Pick<
     LeadRow,
     "id" | "name" | "phone" | "outcome" | "queueState" | "attempts" | "followUpAt"
-  >,
+  > &
+    Partial<Pick<LeadRow, "sheetId">>,
 ): Lead {
   return {
     id: row.id,
+    sheetId: row.sheetId ?? null,
     name: row.name,
     phone: row.phone,
     outcome: row.outcome,

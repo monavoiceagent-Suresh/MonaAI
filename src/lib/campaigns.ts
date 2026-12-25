@@ -62,6 +62,8 @@ export interface Lead {
   lastCall: string;
   attempts: number;
   followUp: string;
+  /** The uploaded sheet the contact came from; null or missing when it belongs to none. */
+  sheetId?: string | null;
 }
 export interface Campaign {
   id: string;
@@ -289,7 +291,7 @@ export function inspectLeadCsv(text: string) {
     rows.push({
       id: `import-${Date.now()}-${i}`,
       name,
-      phone,
+      phone: normalized,
       outcome: "Not called",
       endedBy: "—",
       queue: "Queued",

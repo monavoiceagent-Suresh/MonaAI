@@ -88,7 +88,10 @@ function database() {
       findFirst: vi.fn().mockResolvedValue(null),
       findUnique: vi.fn().mockResolvedValue(null),
     },
-    $transaction: vi.fn(async (operations: unknown[]) => Promise.all(operations)),
+    leadSheet: { create: vi.fn().mockResolvedValue({ id: "sheet" }) },
+    $transaction: vi.fn(async (work: unknown[] | ((tx: unknown) => unknown)): Promise<unknown> =>
+      typeof work === "function" ? work(database) : Promise.all(work),
+    ),
   };
   return database;
 }
@@ -114,7 +117,10 @@ describe("outbound execution contract", () => {
   it("persists the schedule and imported leads in the campaign creation transaction", async () => {
     const d = database();
     const create = vi.fn().mockResolvedValue(campaign);
-    await createCampaignFor(asDb({ ...d, campaign: { ...d.campaign, create } }), "user", {
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    Object.assign(d.campaign, { create });
+    Object.assign(d.lead, { createMany });
+    await createCampaignFor(asDb(d), "user", {
       name: "Scheduled outreach",
       purpose: "Lead qualification",
       callingStart: "09:00",
@@ -128,17 +134,25 @@ describe("outbound execution contract", () => {
       creditCap: null,
       scheduledAt: "2027-01-04T05:00:00Z",
       rows: [{ name: "Asha", phone: "+919876543210" }],
+      sheetName: "contacts.csv",
     });
+    expect(d.$transaction).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         scheduledAt: new Date("2027-01-04T05:00:00Z"),
-        leads: {
-          createMany: {
-            data: [{ clientId: "tenant", name: "Asha", phone: "+919876543210" }],
-            skipDuplicates: true,
-          },
-        },
       }),
+    });
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          clientId: "tenant",
+          campaignId: campaign.id,
+          sheetId: "sheet",
+          name: "Asha",
+          phone: "+919876543210",
+        },
+      ],
+      skipDuplicates: true,
     });
   });
   it("converts India wall time into a UTC instant and restores the saved display", () => {

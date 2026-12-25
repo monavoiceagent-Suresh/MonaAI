@@ -33,7 +33,9 @@ import {
 } from "@/components/ui/dialog";
 import { Picker } from "./CampaignControls";
 import { TestOutboundCallCard } from "./TestOutboundCallCard";
-import { downloadCsv, parseLeadCsv, queueStates, type Campaign } from "@/lib/campaigns";
+import { downloadCsv, inspectLeadCsv, queueStates, type Campaign } from "@/lib/campaigns";
+import { importLeads } from "@/lib/leads.functions";
+import { LeadSheets, type LeadSheetSummary } from "./LeadSheets";
 import { outcomeBadgeClass } from "@/lib/outcome-colors";
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
@@ -64,13 +66,19 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-5 text-lg font-semibold">{children}</h2>;
 }
 
+const PAGE_SIZES = [10, 50, 100];
+
 export function CampaignDetail({
   campaign: c,
+  sheets,
+  onLeadsChanged,
   onBack,
   onEdit,
   onUpdate,
 }: {
   campaign: Campaign;
+  sheets: LeadSheetSummary[];
+  onLeadsChanged: () => void;
   onBack: () => void;
   onEdit: () => void;
   onUpdate: (c: Campaign) => void;
@@ -81,6 +89,9 @@ export function CampaignDetail({
   const [queue, setQueue] = useState("All");
   const [outcome, setOutcome] = useState("All");
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  // undefined: every contact; null: contacts that belong to no sheet; otherwise one sheet's contacts.
+  const [sheetId, setSheetId] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState("");
   const [test, setTest] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -89,9 +100,14 @@ export function CampaignDetail({
     (l) =>
       `${l.name} ${l.phone}`.toLowerCase().includes(search.toLowerCase()) &&
       (queue === "All" || l.queue === queue) &&
-      (outcome === "All" || l.outcome === outcome),
+      (outcome === "All" || l.outcome === outcome) &&
+      (sheetId === undefined || (l.sheetId ?? null) === sheetId),
   );
-  const visible = filtered.slice(page * 5, page * 5 + 5);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  // Deleting a sheet or a live refresh can leave the chosen page past the end.
+  const currentPage = Math.min(page, pageCount - 1);
+  const firstShown = currentPage * pageSize;
+  const visible = filtered.slice(firstShown, firstShown + pageSize);
   const queueCounts = reference
     ? [635 + Math.max(0, c.leads - 1208), 25, 5, 220, 323]
     : queueStates.map((s) => c.rows.filter((l) => l.queue === s).length);
@@ -224,17 +240,37 @@ export function CampaignDetail({
         aria-label="Upload leads CSV"
         className="hidden"
         onChange={async (e) => {
-          const file = e.target.files?.[0];
+          const input = e.target;
+          const file = input.files?.[0];
           if (!file) return;
           try {
-            const rows = parseLeadCsv(await file.text());
+            const { rows, errors } = inspectLeadCsv(await file.text());
             if (!rows.length) throw new Error("No valid phone numbers found.");
-            onUpdate({ ...c, rows: [...c.rows, ...rows], leads: c.leads + rows.length });
-            setNotice(`${rows.length} leads added to this campaign.`);
+            if (rows.length > 5000) throw new Error("Upload at most 5,000 contacts per file.");
+            const result = await importLeads({
+              data: {
+                campaignId: c.id,
+                sheetName: file.name.slice(0, 200),
+                rows: rows.map((r) => ({ name: r.name, phone: r.phone })),
+              },
+            });
+            const duplicates = result.submitted - result.imported;
+            setNotice(
+              [
+                `${result.imported} leads added from ${file.name}.`,
+                duplicates ? `${duplicates} already in this campaign.` : "",
+                errors.length ? `${errors.length} invalid or repeated rows skipped.` : "",
+              ]
+                .filter(Boolean)
+                .join(" "),
+            );
+            setTab("leads");
+            onLeadsChanged();
           } catch (err) {
             setNotice(err instanceof Error ? err.message : "Could not read your file.");
+          } finally {
+            input.value = "";
           }
-          e.target.value = "";
         }}
       />
       {notice && (
@@ -462,6 +498,21 @@ export function CampaignDetail({
           </section>
         </TabsContent>
         <TabsContent value="leads" className="space-y-5">
+          <LeadSheets
+            campaignId={c.id}
+            active={c.status === "Active"}
+            sheets={sheets}
+            leads={c.rows}
+            selected={sheetId}
+            onSelect={(id) => {
+              setSheetId(id);
+              setSearch("");
+              setQueue("All");
+              setOutcome("All");
+              setPage(0);
+            }}
+            onChanged={onLeadsChanged}
+          />
           <div className="flex flex-wrap gap-3">
             <Input
               aria-label="Search leads"
@@ -552,17 +603,35 @@ export function CampaignDetail({
               </p>
             )}
           </div>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted-foreground">
-              Page {page + 1} of {Math.max(1, Math.ceil(filtered.length / 5))}
-            </p>
-            <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span>Rows per page</span>
+              <Picker
+                label="Rows per page"
+                value={String(pageSize)}
+                onChange={(v) => {
+                  setPageSize(Number(v));
+                  setPage(0);
+                }}
+                options={PAGE_SIZES.map((n) => [String(n), String(n)])}
+                className="w-20"
+              />
+              <span>
+                {filtered.length
+                  ? `${firstShown + 1}–${firstShown + visible.length} of ${fmt(filtered.length)}`
+                  : "0 of 0"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <p className="mr-1 text-xs text-muted-foreground">
+                Page {currentPage + 1} of {pageCount}
+              </p>
               <Button
                 variant="outline"
                 size="icon"
                 aria-label="Previous leads"
-                disabled={page === 0}
-                onClick={() => setPage((p) => p - 1)}
+                disabled={currentPage === 0}
+                onClick={() => setPage(currentPage - 1)}
               >
                 <ChevronLeft />
               </Button>
@@ -570,8 +639,8 @@ export function CampaignDetail({
                 variant="outline"
                 size="icon"
                 aria-label="Next leads"
-                disabled={(page + 1) * 5 >= filtered.length}
-                onClick={() => setPage((p) => p + 1)}
+                disabled={currentPage + 1 >= pageCount}
+                onClick={() => setPage(currentPage + 1)}
               >
                 <ChevronRight />
               </Button>

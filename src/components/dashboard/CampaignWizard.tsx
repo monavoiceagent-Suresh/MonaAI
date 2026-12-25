@@ -234,6 +234,7 @@ export function CampaignWizard({
                 scheduledAt: draft.setup.startMode === "scheduled"
                   ? campaignStartInstant(draft.setup.scheduledAt).toISOString() : null,
                 rows: draft.rows.map((r) => ({ name: r.name, phone: r.phone })),
+                sheetName: fileName.slice(0, 200) || undefined,
               },
             });
             if (row.dispatch && !row.dispatch.ok)

@@ -27,7 +27,7 @@ import {
   updateCampaignStatus,
   type CampaignCallStats,
 } from "@/lib/campaigns.functions";
-import { importLeads, listLeads } from "@/lib/leads.functions";
+import { listLeads } from "@/lib/leads.functions";
 
 const LIVE_REFRESH_MS = 10_000;
 
@@ -102,12 +102,6 @@ export function Campaigns() {
           await updateCampaignStatus({ data: { campaignId: next.id, nextStatus: next.status } });
         }
       }
-      if (next.rows.length > current.rows.length) {
-        const added = next.rows.slice(current.rows.length);
-        await importLeads({
-          data: { campaignId: next.id, rows: added.map((r) => ({ name: r.name, phone: r.phone })) },
-        });
-      }
       if (
         next.name !== current.name ||
         next.purpose !== current.purpose ||
@@ -173,6 +167,8 @@ export function Campaigns() {
         <CampaignDetail
           key={current.id}
           campaign={current}
+          sheets={leadsQuery.data?.sheets ?? []}
+          onLeadsChanged={invalidate}
           onBack={() => setSelected(null)}
           onEdit={() => setForm("edit")}
           onUpdate={update}
